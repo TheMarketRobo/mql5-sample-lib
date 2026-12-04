@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.5](https://github.com/TheMarketRobo/mql5-sample-lib/compare/v1.4.4...v1.4.5) (2026-12-04)
+
+
+### Bug Fixes
+
+* **sdk:** advance the SDK gitlink — the end-of-session contract ([#42](https://github.com/TheMarketRobo/mql5-sample-lib/issues/42)) ([26c51d1](https://github.com/TheMarketRobo/mql5-sample-lib/commit/26c51d183efd3986eb030fed10e0cb4875718974))
+
 ## [1.4.4](https://github.com/TheMarketRobo/mql5-sample-lib/compare/v1.4.3...v1.4.4) (2026-10-13)
 
 
