@@ -17,6 +17,15 @@
 #
 # Site 6's verdict is three-way (ahead / equal / behind) — see SDK_RELEASE_PENDING.md.
 #
+# One constant (SDK v1.5.0): the define is the only place the version is written.
+#   - No string literal in Include/themarketrobo/Services/ carries a version-shaped
+#     number ("1.0", "v1.4.5"). Until v1.5.0 the WinINet user agent said
+#     "TheMarketRoboSDK/1.0" whatever the SDK was, and sites 1-6 could not see it.
+#     Comments are not code, and a `#property version` line is a module's own
+#     MetaEditor header, not the SDK's identity: both are skipped.
+#   - Both readers use the define: the WinINet user agent, and the "sdk_version"
+#     field of the /robot/start payload (Core/CSessionManager.mqh).
+#
 # Portability: all parsing is python3, never shell regex. `git grep -E '\s'` matches
 # nothing on macOS BSD userland and everything on Linux, so a shell-regex gate here
 # would pass locally and fail in CI (or worse, the reverse).
@@ -64,10 +73,11 @@ fi
 PENDING_FILE="SDK_RELEASE_PENDING.md"
 [ -f "$PENDING_FILE" ] || PENDING_FILE=""
 
-DEFINE_FILE="$DEFINE_FILE" TAG="$TAG" PENDING_FILE="$PENDING_FILE" python3 - <<'PY'
-import json, os, re, sys
+DEFINE_FILE="$DEFINE_FILE" TAG="$TAG" PENDING_FILE="$PENDING_FILE" SUB="$SUB" python3 - <<'PY'
+import glob, json, os, re, sys
 
 define_file = os.environ["DEFINE_FILE"]
+sub         = os.environ["SUB"]
 tag         = os.environ["TAG"].strip()
 pending_f   = os.environ["PENDING_FILE"].strip()
 
@@ -172,6 +182,88 @@ else:
             )
         else:
             print(f"          tag is behind the define; declared pending release {pending} (errand E-3).")
+
+# --- one constant: no literal version in Services/, and both readers use the define
+def source(p):
+    """A source file's text, UTF-16 decoded when it carries a BOM (MetaEditor can save either)."""
+    with open(p, "rb") as fh:
+        raw = fh.read()
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16")
+    return raw.decode("utf-8-sig", errors="replace")
+
+
+def literals(text):
+    """(line, body) of every "..." string literal, comments and char literals skipped."""
+    out, i, n, line = [], 0, len(text), 1
+    while i < n:
+        c = text[i]
+        if c == "\n":
+            line += 1
+            i += 1
+        elif text.startswith("//", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            line += text.count("\n", i, j)
+            i = j
+        elif c in "'\"":
+            j, body = i + 1, []
+            while j < n and text[j] != c and text[j] != "\n":
+                step = 2 if text[j] == "\\" else 1
+                body.append(text[j:j + step])
+                j += step
+            if c == '"':
+                out.append((line, "".join(body)))
+            i = j + 1
+        else:
+            i += 1
+    return out
+
+
+def code(text):
+    """The text with // and /* */ comments blanked (newlines kept, so line numbers hold)."""
+    text = re.sub(r"/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
+    return "\n".join(re.sub(r'//(?=(?:[^"]*"[^"]*")*[^"]*$).*', "", ln) for ln in text.split("\n"))
+
+
+VERSIONISH = re.compile(r"\d+\.\d+")
+PROPERTY_VERSION = re.compile(r"^\s*#property\s+version\b")
+services = sorted(
+    p for p in glob.glob(os.path.join(sub, "Services", "**", "*"), recursive=True)
+    if p.endswith((".mqh", ".mq4", ".mq5"))
+)
+if not services:
+    fail.append(f"No sources found under {sub}/Services/, so the literal-version check read nothing.")
+literal_hits = []
+for p in services:
+    text = source(p)
+    lines = text.split("\n")
+    for ln, body in literals(text):
+        if VERSIONISH.search(body) and not PROPERTY_VERSION.match(lines[ln - 1]):
+            literal_hits.append(f'{p}:{ln}: "{body}"')
+print(f"  one constant: {len(services)} Services/ sources, {len(literal_hits)} literal version string(s)")
+for h in literal_hits:
+    fail.append(
+        f"{h} is a literal version string in Services/. Write TMKR_SDK_VERSION: the define in "
+        f"{define_file} is the only place the SDK's version is written."
+    )
+
+wininet = os.path.join(sub, "Services", "CWinINetHttpService.mqh")
+session = os.path.join(sub, "Core", "CSessionManager.mqh")
+readers = [
+    (wininet, re.compile(r'StringFormat\(\s*"TheMarketRoboSDK/%s[^"]*"\s*,\s*TMKR_SDK_VERSION\b'),
+     'the WinINet user agent, StringFormat("TheMarketRoboSDK/%s ...", TMKR_SDK_VERSION, ...)'),
+    (session, re.compile(r'(\w+)\.set_string\(\s*TMKR_SDK_VERSION\s*\)[\s\S]*?\.Add\(\s*"sdk_version"\s*,\s*\1\s*\)'),
+     '/robot/start\'s "sdk_version", a node set to TMKR_SDK_VERSION and added under that key'),
+]
+for path, pattern, what in readers:
+    found = os.path.isfile(path) and pattern.search(code(source(path))) is not None
+    print(f"  one constant: {'reads' if found else 'MISSING'} the define in {what}")
+    if not found:
+        fail.append(f"{path} does not build {what}: the version must come from the one define.")
 
 print("  sites 4-5 (aws/ sdk-error-codes.test.ts, MIN_REQUIRED_SDK_VERSION): externally owned,")
 print("            not checked out here — see CLAUDE.md, Local verification.")
