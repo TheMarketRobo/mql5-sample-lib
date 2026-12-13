@@ -1,12 +1,19 @@
 # Changelog
 
-## [1.5.0](https://github.com/TheMarketRobo/mql5-sample-lib/compare/v1.4.5...v1.5.0) (2026-12-10)
+## [1.5.0](https://github.com/TheMarketRobo/mql5-sample-lib/compare/v1.4.6...v1.5.0) (2026-12-13)
 
 
 ### Features
 
 * **sdk:** advance the SDK gitlink to 1.5.0 — the SDK sends its version (`sdk_version` on `/robot/start`, and the WinINet user agent), shows the server's shared-magic-number start warning as a user error, and defaults to `SDK_LOG_ERROR`
 * **gate:** `tools/gate-sdk-version-consistency.sh` refuses a literal version string in the SDK's `Services/`
+
+## [1.4.6](https://github.com/TheMarketRobo/mql5-sample-lib/compare/v1.4.5...v1.4.6) (2026-12-13)
+
+
+### Continuous Integration
+
+* **release:** annotate the tag each release cuts, at the same commit ([#46](https://github.com/TheMarketRobo/mql5-sample-lib/issues/46)) ([23adb0e](https://github.com/TheMarketRobo/mql5-sample-lib/commit/23adb0eb197ae139f00b94114622d9de97b2ac17))
 
 ## [1.4.5](https://github.com/TheMarketRobo/mql5-sample-lib/compare/v1.4.4...v1.4.5) (2026-12-04)
 
