@@ -6,10 +6,12 @@
 # so the first release PR proposes the next patch from the conventional
 # commits since then. Tags are plain `vX.Y.Z` (include-component-in-tag off).
 #
-# The wrapper repo's version ladder CONTINUES from the SDK #define but may run
-# ahead of it on wrapper-only fixes — tag ↔ TMKR_SDK_VERSION equality is
-# deliberately not enforced (same stance as ci.yml's consistency gate, which
-# checks #define ↔ CLAUDE.md only). Merging a release PR is a deliberate act.
+# The wrapper's version and the SDK #define move in LOCKSTEP: ci.yml's
+# sdk-version-consistency gate requires manifest == TMKR_SDK_VERSION == the
+# CLAUDE.md claim, with no waiver (tools/gate-sdk-version-consistency.sh, sites
+# 1-3). So the SDK pointer moves to a new define ON the release PR, with the
+# manifest (releases 1.4.4 #36 and 1.4.5 #43). Merging a release PR is a
+# deliberate act. Its tag is annotated by the last step below (D-16).
 #
 # Bot identity (mql-lane-followups P14, decision D-07): release-please runs with an
 # installation token for the org-owned `themarketrobo-bots` GitHub App. PRs opened
@@ -53,7 +55,7 @@ jobs:
       # run loudly instead of opening a release PR that silently has no checks.
       - name: Mint the bot App token
         id: app-token
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.BOT_APP_CLIENT_ID }}
           private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
@@ -65,8 +67,31 @@ jobs:
       # compromises them — can change what runs against this repo's write token without
       # a commit here. The trailing comment keeps Dependabot bumping it.
       - name: Run release-please
+        id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
           token: ${{ steps.app-token.outputs.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      # Annotate the tag release-please just cut (hub plan fleet-zero-2026-12, decision D-16).
+      # It tags through the Releases API, which makes a LIGHTWEIGHT tag; the fleet's tags are
+      # annotated (hub repo-hygiene rule 9). tools/annotate-tag.sh creates a tag object at the
+      # SAME commit and points the ref at it — an update through the git refs API, never a
+      # delete, so the Release keeps its tag — refuses if the tag has moved off the release
+      # commit, and proves afterwards that it still peels to that commit. Only on a run that
+      # created a release; the checkout is only for the script, so it keeps no credentials.
+      - name: Check out the annotation script
+        if: steps.release.outputs.release_created == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Annotate the release tag
+        if: steps.release.outputs.release_created == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+          RELEASE_SHA: ${{ steps.release.outputs.sha }}
+        run: bash tools/annotate-tag.sh --repo "$REPO" --tag "$TAG" --expect-sha "$RELEASE_SHA"

@@ -255,13 +255,15 @@ sites from here; the other two are in the private `aws/` repo, which this repo's
 `SDK_RELEASE_PENDING.md` exists only while the newest SDK tag lags the define (the site-6 waiver);
 delete it in the same change that makes tag == define. There is no waiver for sites 1–3.
 
-The verb also runs three **local-only** gates, labelled as such in its header so nobody mistakes
+The verb also runs four **local-only** gates, labelled as such in its header so nobody mistakes
 them for CI: `gate0` (the three copied templates are byte-identical to hub's), `commit-msg-hook`
 (red-proves the hook — a bad subject must be REFUSED and a good one accepted; "the file exists" is
-a claim every uninstalled hook could also make), and `workflow-lint` (`tools/lint-workflows.sh` =
-`actionlint` + `zizmor --pedantic` against the committed `.github/zizmor-baseline.txt`). The
-workflow lint is deliberately **not** a CI job: installing zizmor on a runner would cost more
-billed minutes per PR than this repo's whole gate matrix, and running it on every workflow edit is
+a claim every uninstalled hook could also make), `workflow-lint` (`tools/lint-workflows.sh` =
+`actionlint` + `zizmor --pedantic` against the committed `.github/zizmor-baseline.txt`), and
+`annotate-tag` (`tools/test-annotate-tag.sh`: the script `release-please.yml` runs to annotate the
+tag a release cuts, D-16 below, against a fake `gh`). The workflow lint is deliberately **not** a
+CI job: installing zizmor on a runner would cost more billed minutes per PR than this repo's whole
+gate matrix, and running it on every workflow edit is
 already a standing local duty (`../.claude/rules/local-verification.md`). If it is ever promoted,
 it joins `required-checks`'s `needs:` and that header in the same PR.
 
@@ -273,8 +275,16 @@ reading commitlint's `${{ }}` values through `env:`, and setting `persist-creden
 four checkouts that make no later git network call.
 
 `.github/workflows/release-please.yml` runs on pushes to `main` only (release automation) — it is
-not a PR gate and is not mirrored. **Maintenance contract:** any change to ci.yml's required
-checks (the aggregator's `needs:` list or a mirrored step's commands) updates
+not a PR gate and is not mirrored. **Its tags are annotated (hub plan fleet-zero-2026-12, D-16).**
+release-please tags through the Releases API, which makes a lightweight tag; the workflow's last
+step runs `tools/annotate-tag.sh`, which creates a tag object at the same commit and points the
+ref at it through the git refs API (an update, never a delete, so the Release keeps its tag), and
+proves the tag still peels to the release commit. An older tag is annotated by hand the same way:
+`bash tools/annotate-tag.sh --repo TheMarketRobo/mql5-sample-lib --tag vX.Y.Z --expect-sha <sha>`
+(`--dry-run` first prints the two calls and writes nothing).
+
+**Maintenance contract:** any change to ci.yml's required checks (the aggregator's `needs:` list
+or a mirrored step's commands) updates
 `tools/verify-local.sh`'s mapping header **and** `.github/required-checks.snapshot`
 (`bash ../scripts/gen-required-checks-snapshot.sh mql5-sample-lib .github/workflows/ci.yml`) in the
 same PR.

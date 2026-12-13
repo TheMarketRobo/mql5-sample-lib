@@ -48,6 +48,11 @@
 #   |                    | makes running it on every workflow edit a standing local duty.    |
 #   |                    | ⚠️ If it is ever promoted to a CI job it joins required-checks    |
 #   |                    | `needs:` and this header in the SAME PR.                          |
+#   | annotate-tag       | tools/test-annotate-tag.sh: tools/annotate-tag.sh (the step       |
+#   |                    | release-please.yml runs to annotate the tag it cuts, D-16)        |
+#   |                    | against a fake `gh`: two writes for a lightweight tag, none for   |
+#   |                    | one that is annotated, moved, absent, or a --dry-run. No CI job   |
+#   |                    | runs the release workflow on a PR, so this is its only test.      |
 #
 # The four substantive gates are ONE implementation each, called by both this mirror
 # and ci.yml. That is deliberate: this file used to carry a hand-copy of the version
@@ -163,6 +168,7 @@ gate_commit_msg_hook() {
 # workflow-lint — actionlint + zizmor against the committed baseline. LOCAL-ONLY.
 # ---------------------------------------------------------------------------
 gate_workflow_lint() { bash "$ROOT/tools/lint-workflows.sh"; }
+gate_annotate_tag()  { bash "$ROOT/tools/test-annotate-tag.sh"; }
 
 # ---------------------------------------------------------------------------
 # Gates 1-4 — mirror of ci.yml jobs sdk-version-consistency, sdk-tls-flags,
@@ -252,6 +258,7 @@ run_gate "mql4-support-claim"      gate_mql4_support_claim
 run_gate "commitlint"              gate_commitlint
 run_gate "commit-msg-hook"         gate_commit_msg_hook
 run_gate "workflow-lint"           gate_workflow_lint
+run_gate "annotate-tag"            gate_annotate_tag
 
 printf '\n=== verify-local summary (required-checks mirror + local-only gates) ===\n%s' "$SUMMARY"
 printf '  NOTE = the gate ran but had nothing to examine (never counted as a pass).\n'
