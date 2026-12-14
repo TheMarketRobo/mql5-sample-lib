@@ -9,7 +9,8 @@ repo: mql5-sample-lib
 workflow: .github/workflows/ci.yml
 workflow_name: CI
 aggregator: required-checks
-needs: sdk-version-consistency,sdk-tls-flags,secret-defaults,mql4-support-claim,commitlint
-conditional_needs: 
+needs: sdk-version-consistency,sdk-tls-flags,secret-defaults,mql4-support-claim,commitlint,secret-scan
+conditional_needs:
 ruleset_contexts: required-checks
-ruleset_read: 2026-09-06 UTC (read live from GitHub on 2026-09-06)
+ruleset_integrations: required-checks=any
+ruleset_read: 2026-12-14 UTC (read live from GitHub on 2026-12-14)

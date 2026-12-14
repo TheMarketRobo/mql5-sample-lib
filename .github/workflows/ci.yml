@@ -203,17 +203,31 @@ jobs:
             npx --no-install commitlint -x @commitlint/config-conventional --last --verbose
           fi
 
+  secret-scan:
+    # gitleaks over every file this pull request would merge, against .gitleaks.toml: the
+    # reusable .github/workflows/secret-scan.yml, which also runs on every push to main with no
+    # filter and no cancellation (a scanner never rides a shrink path). Locally: bash tools/verify-local.sh runs the same script.
+    name: secret-scan
+    uses: ./.github/workflows/secret-scan.yml
+    permissions:
+      contents: read
+
   required-checks:
     # The single context the branch ruleset requires. It `needs:` every real job and asserts each
     # actually SUCCEEDED — `needs:` alone is satisfied by a skipped dependency under
     # `if: always()`, which is how a green-but-vacuous run happens (delivery-overhaul P1 defect #4).
     name: required-checks
     if: always()
-    needs: [sdk-version-consistency, sdk-tls-flags, secret-defaults, mql4-support-claim, commitlint]
+    needs: [sdk-version-consistency, sdk-tls-flags, secret-defaults, mql4-support-claim, commitlint,
+            secret-scan]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Assert every gate succeeded
+        # secret-scan's result arrives through env:, never a `${{ }}` inside run: (zizmor
+        # template-injection); the five above it predate that and sit in the baseline.
+        env:
+          SECRET_SCAN: ${{ needs.secret-scan.result }}
         run: |
           set -u
           fail=0
@@ -221,7 +235,8 @@ jobs:
                       "sdk-tls-flags:${{ needs.sdk-tls-flags.result }}" \
                       "secret-defaults:${{ needs.secret-defaults.result }}" \
                       "mql4-support-claim:${{ needs.mql4-support-claim.result }}" \
-                      "commitlint:${{ needs.commitlint.result }}"; do
+                      "commitlint:${{ needs.commitlint.result }}" \
+                      "secret-scan:$SECRET_SCAN"; do
             job="${pair%%:*}"; res="${pair##*:}"
             printf '  %-24s %s\n' "$job" "$res"
             [ "$res" = "success" ] || fail=1
