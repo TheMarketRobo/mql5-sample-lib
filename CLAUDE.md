@@ -229,10 +229,11 @@ data-folder directory `Scripts/`, and on case-insensitive dev machines (`core.ig
 distinct lowercase `scripts/` cannot exist — `git add scripts/…` case-folds into `Scripts/` and
 silently stages nothing. Do not "normalize" the path back.)
 
-It mirrors `.github/workflows/ci.yml`'s `required-checks` aggregator, which since
-delivery-overhaul P3 has aggregated **five** jobs — `needs: [sdk-version-consistency, sdk-tls-flags,
-secret-defaults, mql4-support-claim, commitlint]`. (This section claimed a two-job aggregator until
-ci-cd-hardening P13; the generated `.github/required-checks.snapshot` is now the machine-checked
+It mirrors `.github/workflows/ci.yml`'s `required-checks` aggregator, which aggregates **six** jobs
+— `needs: [sdk-version-consistency, sdk-tls-flags, secret-defaults, mql4-support-claim, commitlint,
+secret-scan]` (five from delivery-overhaul P3 until the secret scanner joined on 2026-12-14).
+(This section claimed a two-job aggregator until ci-cd-hardening P13; the generated
+`.github/required-checks.snapshot` is now the machine-checked
 answer, asserted equal to both the `needs:` list and the live branch ruleset by hub's
 `scripts/verify-ci-invariants.sh`.) One local gate per required job:
 
@@ -242,6 +243,7 @@ answer, asserted equal to both the `needs:` list and the live branch ruleset by 
 | `sdk-tls-flags` | `tools/gate-sdk-tls-flags.sh` — same script. `TMKR_INSECURE_TLS_DEBUG` is `#define`d nowhere, and every `IGNORE_CERT` mention sits inside a guard region or a comment |
 | `secret-defaults` | `tools/gate-secret-defaults.sh` — same script. No credential-shaped `input string` default or `.chr`/`.set` profile value is non-empty (UTF-16 decoded before matching) |
 | `mql4-support-claim` | `tools/gate-mql4-support-claim.sh` — same script. `README.md`'s "Fully supported" claims ⇔ `COMPILE_VERIFICATION.md`'s declared state, in both directions |
+| `secret-scan` | `tools/gate-secret-scan.sh --submodules` — the same script the reusable `.github/workflows/secret-scan.yml` runs (ci.yml calls it; it also runs on every push to `main`, unfiltered and never cancelled). gitleaks with the default rules plus `.gitleaks.toml` over every file git would commit, this repo's and the SDK submodule's, UTF-16 transcoded to UTF-8 in a scratch copy first; a canary PEM block must be refused before the verdict counts. Every exception lives in `.gitleaks.toml` with its reason (inline `gitleaks:allow` is not honoured) |
 | `commitlint` | the same packages ci.yml installs (`@commitlint/cli@19` + `@commitlint/config-conventional@19`, config pinned at `tools/commitlint.config.cjs`) over `merge-base(origin/main)..HEAD`. An **empty** range reports `NOTE`, never `PASS` — `commitlint` exits 0 on zero commits, and calling that a pass claims a gate ran when nothing did |
 
 **Sites 4–5 of SDK version identity live outside this repo.** The gate checks four of the six
