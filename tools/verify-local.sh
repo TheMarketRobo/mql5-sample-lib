@@ -12,7 +12,7 @@
 # The single ruleset-required context is its aggregator job:
 #
 #   required-checks -> needs: [sdk-version-consistency, sdk-tls-flags, secret-defaults,
-#                              mql4-support-claim, commitlint]
+#                              mql4-support-claim, commitlint, secret-scan]
 #
 # Mapping — one local gate per required job:
 #
@@ -32,6 +32,11 @@
 #   |                         | (file-form of ci.yml's "-x @commitlint/config-conventional"),     |
 #   |                         | linting merge-base(origin/main)..HEAD (the PR range). An EMPTY    |
 #   |                         | range reports NOTICE, never PASS — see gate 0 below.              |
+#   | secret-scan             | tools/gate-secret-scan.sh --submodules — the same script the      |
+#   | (secret-scan.yml, the   | reusable workflow runs: gitleaks (default rules + .gitleaks.toml) |
+#   |  reusable workflow      | over every file git would commit, this repo's and the SDK         |
+#   |  ci.yml calls)          | submodule's, after a canary PEM block proves it can refuse a key. |
+#   |                         | Uses the gitleaks on PATH; CI pins 8.30.1 by version and sha256.  |
 #
 # NOT MIRRORED — local-only, and labelled as such on purpose (ci-cd-hardening P13):
 #
@@ -54,7 +59,7 @@
 #   |                    | one that is annotated, moved, absent, or a --dry-run. No CI job   |
 #   |                    | runs the release workflow on a PR, so this is its only test.      |
 #
-# The four substantive gates are ONE implementation each, called by both this mirror
+# The five substantive gates are ONE implementation each, called by both this mirror
 # and ci.yml. That is deliberate: this file used to carry a hand-copy of the version
 # check's sed/grep, and a hand-copy is what drifts. commitlint stays local-only
 # because its CI form uses PR-event shas that do not exist on a laptop.
@@ -72,7 +77,8 @@
 # Encoding note: many MQL sources in this repo (the stock MetaQuotes files) are
 # UTF-16LE + CRLF. This script never modifies any file; the only MQL file it
 # reads is the same UTF-8 CSDKConstants.mqh that ci.yml itself reads, with
-# ci.yml's own sed mechanics.
+# ci.yml's own sed mechanics. (secret-scan reads every file, but scans COPIES in
+# a temporary directory, where it transcodes UTF-16 to UTF-8; the tree is untouched.)
 #
 # All gates run even when one fails; per-gate PASS/FAIL summary at the end;
 # exit non-zero if any gate failed.
@@ -182,6 +188,7 @@ gate_sdk_version_consistency() { bash "$ROOT/tools/gate-sdk-version-consistency.
 gate_sdk_tls_flags()           { bash "$ROOT/tools/gate-sdk-tls-flags.sh"; }
 gate_secret_defaults()         { bash "$ROOT/tools/gate-secret-defaults.sh"; }
 gate_mql4_support_claim()      { bash "$ROOT/tools/gate-mql4-support-claim.sh"; }
+gate_secret_scan()             { bash "$ROOT/tools/gate-secret-scan.sh" --submodules; }
 
 # ---------------------------------------------------------------------------
 # Gate 5 — mirror of ci.yml job: commitlint
@@ -256,6 +263,7 @@ run_gate "sdk-tls-flags"           gate_sdk_tls_flags
 run_gate "secret-defaults"         gate_secret_defaults
 run_gate "mql4-support-claim"      gate_mql4_support_claim
 run_gate "commitlint"              gate_commitlint
+run_gate "secret-scan"             gate_secret_scan
 run_gate "commit-msg-hook"         gate_commit_msg_hook
 run_gate "workflow-lint"           gate_workflow_lint
 run_gate "annotate-tag"            gate_annotate_tag

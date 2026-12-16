@@ -1,0 +1,26 @@
+# Gitleaks config for mql5-sample-lib — read by tools/gate-secret-scan.sh, which the required
+# `secret-scan` job (.github/workflows/secret-scan.yml, called from ci.yml) and
+# `bash tools/verify-local.sh` both run. The scan covers this repo's files AND the SDK
+# submodule's (Include/themarketrobo), so the allowlist below speaks for both.
+#
+# The upstream default rules, plus the allowlist below. Every row is NARROW on purpose: a regex
+# on the exact shape of a known false positive, never a whole directory, file type or rule.
+# 🚫 Never add or widen a row to silence a NEW finding without reading it first. A real
+# credential is removed AND rotated (it is already in the history you pushed); it is never
+# allowlisted.
+#
+# ⚠️ A `paths` entry in a row WITHOUT `targetRules` skips the WHOLE FILE, for every rule, even
+# under condition = "AND" (gitleaks 8.30.1 logs "skipping file: global allowlist"). Scope a path
+# row to a rule with `targetRules`, so that the path AND the regex must both match.
+#
+# Inline `gitleaks:allow` comments and a .gitleaksignore file are deliberately NOT honoured
+# (the scan passes --ignore-gitleaks-allow and an empty ignore path): this file is the only
+# place an exception can live.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Elided JWT examples: a JWT header followed by '...' (the SDK's docs/api/robot-refresh-endpoint-flow.md jwt_token example). A real token never contains '...'"
+regexes = [
+  '''^eyJ[A-Za-z0-9_-]{10,}(?:\.[A-Za-z0-9_-]{0,8})?\.\.\.$''',
+]
