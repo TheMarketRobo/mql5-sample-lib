@@ -12,7 +12,12 @@
 #                             SDK_RELEASE_PENDING.md.)
 #   sdk-tls-flags           — the indicator transport may not waive TLS hostname/expiry validation.
 #   secret-defaults         — no credential-shaped input or profile value ships a non-empty default
-#                             in this PUBLIC repo.
+#                             in this PUBLIC repo. Its SECOND step is tools/gate-licence-files.sh
+#                             (gap 17 B3): LICENSE matches its pin and names only our folders,
+#                             THIRD-PARTY.md matches the tree, and the four sample sources carry
+#                             the SPDX and holder lines. A second STEP, not a new job: no new
+#                             required context exists, so `required-checks`'s `needs:` list, the
+#                             snapshot and the ruleset are untouched (the shape sdk-mql5-lib uses).
 #   mql4-support-claim      — README's platform claims match the declared compile-verification state.
 #   commitlint              — conventional-commit gate (PR range; pushed head otherwise).
 #
@@ -44,9 +49,12 @@ on:
     #   **/*.mq4, **/*.mq5, **/*.mqh       -> sdk-tls-flags, secret-defaults
     #   **/*.chr, **/*.set                 -> secret-defaults (UTF-16 profile values)
     #   tools/**                           -> the gate implementations themselves
+    #   every tracked file (Images/** too) -> tools/gate-licence-files.sh: THIRD-PARTY.md is
+    #                                         generated from `git ls-files`, so a file added or
+    #                                         removed anywhere changes what it must say
+    # `Images/**` was in this list until gap 17 B3 (no gate read a .bmp); it is out now.
     # Only add a path here after checking it against that list.
     paths-ignore:
-      - 'Images/**'            # MetaQuotes sample bitmaps — no gate reads a .bmp
       - '.gitignore'
       - '.github/CODEOWNERS'
       - '.github/dependabot.yml'
@@ -124,13 +132,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Checkout
+      - name: Checkout (with the nested public SDK submodule)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # The licence step compares LICENSE with the SDK's own; without the submodule it
+          # can only say NOTE, and a NOTE is not a comparison.
+          submodules: true
           persist-credentials: false   # reads files only (zizmor `artipacked`)
 
       - name: Credential-shaped inputs and profile values must be empty
         run: bash tools/gate-secret-defaults.sh
+
+      - name: Licence, third-party statement and sample headers (gap 17 B3)
+        run: bash tools/gate-licence-files.sh
 
   mql4-support-claim:
     name: README platform claims are backed (SDK-12)

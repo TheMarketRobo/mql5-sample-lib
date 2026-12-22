@@ -28,6 +28,11 @@ v1.5.0 makes `TMKR_SDK_VERSION` the only place the version is written (the WinIN
 `/robot/start`'s `sdk_version` read it), shows the server's `MAGIC_NUMBER_IN_USE` start warning as
 a user error, and makes `SDK_LOG_ERROR` the default log level.
 
+The same pointer also carries the licence (gap 17 B2 and B3): the SDK's own `LICENSE` and `THIRD-PARTY-NOTICES.md`, and this
+repo's `LICENSE` and `THIRD-PARTY.md`. None of that moves the define. Publishing waits on the owner's sign-off on the licence
+texts (hub errand E-5). This repo's own annotated `v1.5.0` tag was cut on 2026-12-20, before `LICENSE` existed, so it carries
+none: the licence applies from the first release that does, and whether that is a later number is the release's decision.
+
 **To repay the debt:** publish `v1.5.0` on `sdk-mql5-lib` at the commit this repo's gitlink names,
 then **delete this file in the same change** — once tag == define the gate fails while it is still
 present.
