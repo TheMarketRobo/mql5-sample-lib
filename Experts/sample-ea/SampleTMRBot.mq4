@@ -1,8 +1,9 @@
 //+------------------------------------------------------------------+
 //|                                                  SampleTMRBot.mq4 |
-//|                        Copyright 2024, The Market Robo Inc.       |
+//|                        Copyright 2024, TMKR Global, LLC           |
 //|                                        https://themarketrobo.com  |
 //+------------------------------------------------------------------+
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 //
 // SAMPLE EXPERT ADVISOR — SDK INTEGRATION DEMO (MQL4)
 // ====================================================
@@ -37,7 +38,7 @@
 //   - Override on_config_changed() and on_symbol_changed() for live updates
 //
 //+------------------------------------------------------------------+
-#property copyright "Copyright 2024, The Market Robo Inc."
+#property copyright "Copyright 2024, TMKR Global, LLC"
 #property link      "https://themarketrobo.com"
 #property version   "1.01"
 #property description "Sample EA (MQL4) — TheMarketRobo SDK integration demo (ROBOT product type)"
