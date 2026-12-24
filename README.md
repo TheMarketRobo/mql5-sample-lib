@@ -32,13 +32,15 @@ mql5-sample-lib/
 │   └── SampleTMRZigZag.mq4    # Sample Indicator (MetaTrader 4)
 ├── Include/
 │   └── themarketrobo/         # TheMarketRobo SDK Submodule
-├── LICENSE                    # Licence for the files named in its scope paragraph
-├── THIRD-PARTY.md             # Who wrote the rest of the tree (generated)
+├── LICENSE                    # Licence for every file here except the SDK
+├── THIRD-PARTY.md             # What you need that someone else wrote
 └── README.md
 ```
 
-The rest of the tree is the MetaTrader data folder this kit is laid over: MetaQuotes' standard
-library, examples and profiles, and some compiled files. See [Licence](#licence).
+The folders match MetaTrader's data folder, so you can place the contents straight into it. The SDK
+uses the standard library that ships with MetaTrader (`Object.mqh` and two files in `Arrays/`). Your
+own installation already has it, and this repository holds no copy of it: see
+[`THIRD-PARTY.md`](THIRD-PARTY.md).
 
 ## The SDK Submodule
 
@@ -97,13 +99,16 @@ The MQL4 version adapts the indicator buffer setup to use MQL4-style `SetIndexBu
 
 ## Licence
 
-The code in this repository that TMKR Global, LLC wrote (the sample robot in `Experts/sample-ea/`, the sample indicator in `Indicators/sample-in/`, the scripts in `tools/` and the files in the repository's root folder) is licensed under Apache-2.0 WITH LLVM-exception: see [`LICENSE`](LICENSE). It covers nothing else: every other file in this tree belongs to someone else and keeps its own notices, and [`THIRD-PARTY.md`](THIRD-PARTY.md) says which those are. A product distributed through TheMarketRobo also follows the [Programmer Obligations](Include/themarketrobo/docs/PROGRAMMER_OBLIGATIONS.md), which the vendor accepted when joining. The TheMarketRobo name and logo are not licensed.
+Every file in this repository except the SDK is licensed under Apache-2.0 WITH LLVM-exception: see [`LICENSE`](LICENSE). The SDK, in `Include/themarketrobo/`, is a separate repository with its own licence. A product distributed through TheMarketRobo also follows the [Programmer Obligations](Include/themarketrobo/docs/PROGRAMMER_OBLIGATIONS.md), which the vendor accepted when joining.
+
+The Market Robo name and logo are trademarks of TMKR Global, LLC. The licence does not let you use them as the name of your fork or product, or in a way that suggests we made or endorse it. You may say truthfully that your work uses or is based on the SDK.
 
 The licence applies from the first release that carries the `LICENSE` file; earlier releases carry none. Which document governs what:
 
 | Document | What it governs | Whom it binds |
 |---|---|---|
-| [`LICENSE`](LICENSE) | What anyone may do with the files it names: the sample robot, the sample indicator, `tools/` and the root documents | Everyone |
-| [`THIRD-PARTY.md`](THIRD-PARTY.md) | Which files are MetaQuotes' library, examples and profiles, which carry a GNU General Public License notice, and which are compiled; their own notices apply and `LICENSE` grants nothing over them | Anyone who redistributes those files |
-| [`Include/themarketrobo/LICENSE`](Include/themarketrobo/LICENSE) and [`THIRD-PARTY-NOTICES.md`](Include/themarketrobo/THIRD-PARTY-NOTICES.md) | The SDK, a separate repository with its own licence and notices | Everyone, and anyone who redistributes the SDK file it names |
+| [`LICENSE`](LICENSE) | What anyone may do with the files in this repository, the SDK excepted | Everyone |
+| [`THIRD-PARTY.md`](THIRD-PARTY.md) | What you need that someone else wrote, and where it comes from; it adds no terms | — |
+| [`Include/themarketrobo/LICENSE`](Include/themarketrobo/LICENSE) | What anyone may do with the SDK, a separate repository with its own licence | Everyone |
+| [`Include/themarketrobo/THIRD-PARTY-NOTICES.md`](Include/themarketrobo/THIRD-PARTY-NOTICES.md) | The upstream MIT notice for the one SDK file that adapts a third party's file | Anyone who redistributes that file, or a compiled program that contains it: every indicator that uses the SDK, and every Expert Advisor that does not define `TMKR_NO_WININET` |
 | [`Include/themarketrobo/docs/PROGRAMMER_OBLIGATIONS.md`](Include/themarketrobo/docs/PROGRAMMER_OBLIGATIONS.md) | What a product distributed through TheMarketRobo must do | Vendors, who accepted it when joining |

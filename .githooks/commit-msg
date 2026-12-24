@@ -10,15 +10,13 @@
 # definition.
 #
 # ── WHY ONLY commit-msg, AND NO pre-commit / pre-push ────────────────────────────────
-# This repo's tiers 1–2 were skipped by local-ci-fast-feedback P3 for a real reason:
-# much of the MQL source here (the stock MetaQuotes standard-library files under
-# Include/, Indicators/Examples/, and every .chr/.set profile) is UTF-16LE + CRLF, and
-# the fleet's text hooks — trailing-whitespace, end-of-file-fixer, formatters — would
-# REWRITE those files and corrupt them.
+# This repo's tiers 1–2 were skipped by local-ci-fast-feedback P3 for a real reason: up to
+# 1.5.1 most of the MQL source here was MetaQuotes' stock files, in UTF-16LE + CRLF, and
+# the fleet's text hooks — trailing-whitespace, end-of-file-fixer, formatters — would have
+# REWRITTEN those files and corrupted them. The files are gone; the tiers are not added yet.
 #
-# commit-msg is the exception that is safe: it reads $1 (.git/COMMIT_EDITMSG, always
-# UTF-8, written by git) and writes nothing at all. No repo file is opened, so the
-# UTF-16 hazard does not apply to it.
+# commit-msg was always safe: it reads $1 (.git/COMMIT_EDITMSG, always UTF-8, written by
+# git) and writes nothing at all. No repo file is opened.
 #
 # ── WHY IT IS WORTH HAVING HERE ──────────────────────────────────────────────────────
 # This repo's `commitlint` job is inside `required-checks`, and merging a release PR is

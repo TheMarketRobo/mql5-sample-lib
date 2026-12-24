@@ -1,106 +1,166 @@
 //+------------------------------------------------------------------+
-//|                                            SampleTMRZigZag.mq4     |
-//|                        Copyright 2024, TMKR Global, LLC           |
-//|                                        https://themarketrobo.com   |
+//|                                              SampleTMRZigZag.mq4 |
+//|                        Copyright 2025, TMKR Global, LLC          |
+//|                                        https://themarketrobo.com |
 //+------------------------------------------------------------------+
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 //
-// SAMPLE INDICATOR — ZigZagColor + TheMarketRobo SDK (MQL4)
-// ==========================================================
-// MQL4 version. Based on ZigZag logic. Integrates with SDK for
-// session registration, heartbeats, and termination handling.
-// Requires MetaTrader 4 build 600+.
+// SAMPLE INDICATOR: a swing line (ZigZag) with TheMarketRobo SDK (MQL4)
+// =====================================================================
+// Draws one line from swing high to swing low and back, and shows how an
+// indicator joins the SDK: session registration, heartbeats, termination.
+// Requires MetaTrader 4 build 600+. The class below is the MQL5 sample's,
+// line for line; only the properties and the buffer setup in OnInit differ.
 //
 // What this sample shows:
 //   1. Extending CTheMarketRobo_Base with PRODUCT_TYPE_INDICATOR (1-arg constructor)
-//   2. Implementing on_calculate() with full ZigZag logic
-//   3. Global indicator buffers + SDK class for logic
-//   4. on_init(api_key) — no magic_number; OnTimer/OnChartEvent for SDK
+//   2. Implementing on_calculate() so that a tick re-reads the last bar only
+//   3. Global indicator buffers + SDK class for the logic
+//   4. on_init(api_key): no magic_number; OnTimer/OnChartEvent for the SDK
 //   5. MQL4-specific indicator buffer setup (2-arg SetIndexBuffer)
 //
 // USAGE:
 //   1. Set InpApiKey in inputs
-//   2. Attach to any chart; ZigZag draws as usual; SDK runs in background
+//   2. Attach to any chart; the line draws as usual; the SDK runs in background
 //
+// HOW THE LINE IS FOUND
+//   The line is always on a leg, rising or falling, and remembers the leg's
+//   extreme: the highest high of a rising leg, the lowest low of a falling one.
+//   A rising leg goes on while bars make higher highs. It ends at its extreme
+//   once a later bar
+//     - has the lowest low of the last InpDepth bars,
+//     - lies at least InpDeviation points below the extreme, and
+//     - comes at least InpBackstep bars after it;
+//   a falling leg starts there, and ends the same way with the sides swapped.
+//   So the newest extreme can still move; every earlier one is final.
 //+------------------------------------------------------------------+
-#property copyright "Copyright 2024, TMKR Global, LLC"
+#property copyright "Copyright 2025, TMKR Global, LLC"
 #property link      "https://themarketrobo.com"
-#property version   "1.00"
-#property description "Sample ZigZag indicator (MQL4) with TheMarketRobo SDK (INDICATOR product type)"
+#property version   "1.10"
+#property description "Sample swing line (ZigZag, MQL4) with TheMarketRobo SDK (INDICATOR product type)"
 #property description "Requires MetaTrader 4 build 600+"
 
-//--- indicator settings (MQL4 style)
+//--- one line, drawn from two buffers; MQL4 gives each buffer one colour
 #property indicator_chart_window
 #property indicator_buffers 5
-#property indicator_color1  clrDodgerBlue
-#property indicator_color2  clrRed
+#property indicator_color1  clrMediumSeaGreen
+#property indicator_color2  clrTomato
 #property strict
 
 // To disable SDK for this indicator (no session/heartbeats), uncomment the next line:
 // #define TMR_SDK_DISABLED
 #include <themarketrobo/TheMarketRobo_SDK.mqh>
 
-//--- input parameters
-input string InpApiKey     = "";  // API Key (required for SDK)
-input int    InpDepth     = 12;  // Depth
-input int    InpDeviation = 5;   // Deviation
-input int    InpBackstep  = 3;   // Back Step
+input string InpApiKey    = "";  // API Key (required for SDK)
+input int    InpDepth     = 12;  // Depth: bars a new swing must stand out from
+input int    InpDeviation = 5;   // Deviation: points a leg must cover
+input int    InpBackstep  = 3;   // Back step: bars between two swings
 
 //--- indicator version UUID (replace with your indicator version UUID from server)
 const string INDICATOR_VERSION_UUID = "faa058b2-37d9-439c-a449-6d19dd13f3f2";
 
-//--- indicator buffers (must be global for SetIndexBuffer)
-double ZigzagPeakBuffer[];
-double ZigzagBottomBuffer[];
-double HighMapBuffer[];
-double LowMapBuffer[];
-double ColorBuffer[];
+//--- the line: a price on the bar of a swing, 0.0 on every other bar
+double SwingHighBuffer[];
+double SwingLowBuffer[];
+double LegColorBuffer[];   // 0 = the leg up to a swing high, 1 = the leg down to a swing low
 
-int ExtRecalc = 3; // recounting's depth
+//--- the leg after each bar, so that the next call can go on from any bar
+double LegBuffer[];        // +1 = rising, -1 = falling: one line of code then reads both ways
+double ExtremeBuffer[];    // the bar of that leg's extreme
 
 //--- deferred self-removal globals (for when OnInit fails)
 bool   g_pending_removal = false;
 string g_indicator_short_name = "";
 
-enum EnSearchMode
-{
-   Extremum = 0,  // searching for the first extremum
-   Peak     = 1,  // searching for the next ZigZag peak
-   Bottom   = -1  // searching for the next ZigZag bottom
-};
-
 //+------------------------------------------------------------------+
-//| Get highest value for range                                      |
-//+------------------------------------------------------------------+
-double Highest(const double &array[], int count, int start)
-{
-   double res = array[start];
-   for(int i = start - 1; i > start - count && i >= 0; i--)
-      if(res < array[i])
-         res = array[i];
-   return res;
-}
-
-//+------------------------------------------------------------------+
-//| Get lowest value for range                                       |
-//+------------------------------------------------------------------+
-double Lowest(const double &array[], int count, int start)
-{
-   double res = array[start];
-   for(int i = start - 1; i > start - count && i >= 0; i--)
-      if(res > array[i])
-         res = array[i];
-   return res;
-}
-
-//+------------------------------------------------------------------+
-//| Sample ZigZag indicator class — SDK + ZigZag logic                |
+//| The sample indicator: a swing line on the SDK base class         |
 //+------------------------------------------------------------------+
 class CSampleZigZagIndicator : public CTheMarketRobo_Base
 {
+private:
+   int m_leg;       // the direction of the leg the line is on: +1 or -1
+   int m_extreme;   // the bar of that leg's extreme
+
+   //--- the side of a bar that a leg follows: its high on the way up, its low on the way down
+   double side(const double &high[], const double &low[], const int bar, const int leg) const
+   {
+      return leg > 0 ? high[bar] : low[bar];
+   }
+
+   //--- true when none of the last InpDepth bars went further in the leg's direction
+   bool stands_out(const double &high[], const double &low[], const int bar, const int leg) const
+   {
+      int oldest = bar - InpDepth + 1;
+      if(oldest < 0)
+         oldest = 0;
+      for(int other = oldest; other < bar; other++)
+         if(leg * (side(high, low, other, leg) - side(high, low, bar, leg)) > 0.0)
+            return false;
+      return true;
+   }
+
+   //--- puts a swing on the line, or takes it off again with price 0.0
+   void mark(const int bar, const int leg, const double price)
+   {
+      if(leg > 0)
+      {
+         SwingHighBuffer[bar] = price;
+         LegColorBuffer[bar]  = 0.0;
+      }
+      else
+      {
+         SwingLowBuffer[bar] = price;
+         LegColorBuffer[bar] = 1.0;
+      }
+   }
+
+   //--- the leg's extreme is now at this bar
+   void set_extreme(const double &high[], const double &low[], const int bar, const int leg)
+   {
+      m_leg     = leg;
+      m_extreme = bar;
+      mark(bar, leg, side(high, low, bar, leg));
+   }
+
+   //--- reads one bar: it moves the leg's extreme, ends the leg, or changes nothing
+   void read_bar(const double &high[], const double &low[], const int bar)
+   {
+      SwingHighBuffer[bar] = 0.0;
+      SwingLowBuffer[bar]  = 0.0;
+      LegColorBuffer[bar]  = 0.0;
+
+      if(bar == 0)
+      {
+         set_extreme(high, low, bar, +1);   // the oldest bar has no past: call it a high
+      }
+      else
+      {
+         const double extreme  = side(high, low, m_extreme, m_leg);
+         const double advance  = m_leg * (side(high, low, bar, m_leg) - extreme);
+         const double pullback = m_leg * (extreme - side(high, low, bar, -m_leg));
+
+         if(advance > 0.0)
+         {
+            mark(m_extreme, m_leg, 0.0);
+            set_extreme(high, low, bar, m_leg);
+         }
+         else if(pullback >= InpDeviation * _Point &&
+                 bar - m_extreme >= InpBackstep &&
+                 stands_out(high, low, bar, -m_leg))
+         {
+            set_extreme(high, low, bar, -m_leg);
+         }
+      }
+
+      LegBuffer[bar]     = m_leg;
+      ExtremeBuffer[bar] = m_extreme;
+   }
+
 public:
    CSampleZigZagIndicator() : CTheMarketRobo_Base(INDICATOR_VERSION_UUID)
    {
+      m_leg     = +1;
+      m_extreme = 0;
       Print("SampleTMRZigZag: Indicator instance created (SDK product type: INDICATOR)");
    }
 
@@ -115,189 +175,28 @@ public:
                            const long     &volume[],
                            const int      &spread[]) override
    {
-      if(rates_total < 100)
-         return 0;
+      //--- index 0 is the oldest bar here; MetaTrader 4 and 5 do not agree on the default
+      ArraySetAsSeries(high, false);
+      ArraySetAsSeries(low, false);
+      ArraySetAsSeries(SwingHighBuffer, false);
+      ArraySetAsSeries(SwingLowBuffer, false);
+      ArraySetAsSeries(LegColorBuffer, false);
+      ArraySetAsSeries(LegBuffer, false);
+      ArraySetAsSeries(ExtremeBuffer, false);
 
-      int    i, start = 0;
-      int    extreme_counter = 0, extreme_search = Extremum;
-      int    shift, back = 0, last_high_pos = 0, last_low_pos = 0;
-      double val = 0, res = 0;
-      double cur_low = 0, cur_high = 0, last_high = 0, last_low = 0;
-
-      if(prev_calculated == 0)
-      {
-         ArrayInitialize(ZigzagPeakBuffer, 0.0);
-         ArrayInitialize(ZigzagBottomBuffer, 0.0);
-         ArrayInitialize(HighMapBuffer, 0.0);
-         ArrayInitialize(LowMapBuffer, 0.0);
-         start = InpDepth - 1;
-      }
-
-      if(prev_calculated > 0)
-      {
-         i = rates_total - 1;
-         while(extreme_counter < ExtRecalc && i > rates_total - 100)
-         {
-            res = (ZigzagPeakBuffer[i] + ZigzagBottomBuffer[i]);
-            if(res != 0)
-               extreme_counter++;
-            i--;
-         }
-         i++;
-         start = i;
-         if(LowMapBuffer[i] != 0)
-         {
-            cur_low = LowMapBuffer[i];
-            extreme_search = Peak;
-         }
-         else
-         {
-            cur_high = HighMapBuffer[i];
-            extreme_search = Bottom;
-         }
-         for(i = start + 1; i < rates_total && !IsStopped(); i++)
-         {
-            ZigzagPeakBuffer[i]   = 0.0;
-            ZigzagBottomBuffer[i] = 0.0;
-            LowMapBuffer[i]       = 0.0;
-            HighMapBuffer[i]      = 0.0;
-         }
-      }
-
-      for(shift = start; shift < rates_total && !IsStopped(); shift++)
-      {
-         val = Lowest(low, InpDepth, shift);
-         if(val == last_low)
-            val = 0.0;
-         else
-         {
-            last_low = val;
-            if((low[shift] - val) > (InpDeviation * _Point))
-               val = 0.0;
-            else
-            {
-               for(back = InpBackstep; back >= 1; back--)
-               {
-                  res = LowMapBuffer[shift - back];
-                  if((res != 0) && (res > val))
-                     LowMapBuffer[shift - back] = 0.0;
-               }
-            }
-         }
-         if(low[shift] == val)
-            LowMapBuffer[shift] = val;
-         else
-            LowMapBuffer[shift] = 0.0;
-
-         val = Highest(high, InpDepth, shift);
-         if(val == last_high)
-            val = 0.0;
-         else
-         {
-            last_high = val;
-            if((val - high[shift]) > (InpDeviation * _Point))
-               val = 0.0;
-            else
-            {
-               for(back = InpBackstep; back >= 1; back--)
-               {
-                  res = HighMapBuffer[shift - back];
-                  if((res != 0) && (res < val))
-                     HighMapBuffer[shift - back] = 0.0;
-               }
-            }
-         }
-         if(high[shift] == val)
-            HighMapBuffer[shift] = val;
-         else
-            HighMapBuffer[shift] = 0.0;
-      }
-
-      if(extreme_search == 0)
-      {
-         last_low  = 0;
-         last_high = 0;
-      }
+      //--- the last bar of the previous call may have grown since: read it again,
+      //    from the leg as it was one bar earlier
+      int bar = prev_calculated - 1;
+      if(bar > 0)
+         set_extreme(high, low, (int)ExtremeBuffer[bar - 1], (int)LegBuffer[bar - 1]);
       else
-      {
-         last_low  = cur_low;
-         last_high = cur_high;
-      }
+         bar = 0;
 
-      for(shift = start; shift < rates_total && !IsStopped(); shift++)
+      while(bar < rates_total && !IsStopped())
       {
-         res = 0.0;
-         switch(extreme_search)
-         {
-            case Extremum:
-               if(last_low == 0 && last_high == 0)
-               {
-                  if(HighMapBuffer[shift] != 0)
-                  {
-                     last_high = high[shift];
-                     last_high_pos = shift;
-                     extreme_search = -1;
-                     ZigzagPeakBuffer[shift] = last_high;
-                     ColorBuffer[shift] = 0;
-                     res = 1;
-                  }
-                  if(LowMapBuffer[shift] != 0)
-                  {
-                     last_low = low[shift];
-                     last_low_pos = shift;
-                     extreme_search = 1;
-                     ZigzagBottomBuffer[shift] = last_low;
-                     ColorBuffer[shift] = 1;
-                     res = 1;
-                  }
-               }
-               break;
-            case Peak:
-               if(LowMapBuffer[shift] != 0.0 && LowMapBuffer[shift] < last_low &&
-                  HighMapBuffer[shift] == 0.0)
-               {
-                  ZigzagBottomBuffer[last_low_pos] = 0.0;
-                  last_low_pos = shift;
-                  last_low = LowMapBuffer[shift];
-                  ZigzagBottomBuffer[shift] = last_low;
-                  ColorBuffer[shift] = 1;
-                  res = 1;
-               }
-               if(HighMapBuffer[shift] != 0.0 && LowMapBuffer[shift] == 0.0)
-               {
-                  last_high = HighMapBuffer[shift];
-                  last_high_pos = shift;
-                  ZigzagPeakBuffer[shift] = last_high;
-                  ColorBuffer[shift] = 0;
-                  extreme_search = Bottom;
-                  res = 1;
-               }
-               break;
-            case Bottom:
-               if(HighMapBuffer[shift] != 0.0 &&
-                  HighMapBuffer[shift] > last_high &&
-                  LowMapBuffer[shift] == 0.0)
-               {
-                  ZigzagPeakBuffer[last_high_pos] = 0.0;
-                  last_high_pos = shift;
-                  last_high = HighMapBuffer[shift];
-                  ZigzagPeakBuffer[shift] = last_high;
-                  ColorBuffer[shift] = 0;
-               }
-               if(LowMapBuffer[shift] != 0.0 && HighMapBuffer[shift] == 0.0)
-               {
-                  last_low = LowMapBuffer[shift];
-                  last_low_pos = shift;
-                  ZigzagBottomBuffer[shift] = last_low;
-                  ColorBuffer[shift] = 1;
-                  extreme_search = Peak;
-               }
-               break;
-            default:
-               return rates_total;
-         }
+         read_bar(high, low, bar);
+         bar++;
       }
-
       return rates_total;
    }
 };
@@ -305,30 +204,29 @@ public:
 CSampleZigZagIndicator *g_indicator = NULL;
 
 //+------------------------------------------------------------------+
-//| Custom indicator initialization function                           |
+//| Start: the buffers, the API key, then the SDK session            |
 //+------------------------------------------------------------------+
 int OnInit()
 {
    //--- MQL4-style buffer registration (2-arg SetIndexBuffer)
-   SetIndexBuffer(0, ZigzagPeakBuffer);
-   SetIndexBuffer(1, ZigzagBottomBuffer);
-   SetIndexBuffer(2, ColorBuffer);
-   SetIndexBuffer(3, HighMapBuffer);
-   SetIndexBuffer(4, LowMapBuffer);
+   SetIndexBuffer(0, SwingHighBuffer);
+   SetIndexBuffer(1, SwingLowBuffer);
+   SetIndexBuffer(2, LegColorBuffer);
+   SetIndexBuffer(3, LegBuffer);
+   SetIndexBuffer(4, ExtremeBuffer);
 
-   //--- MQL4-style drawing configuration
-   SetIndexStyle(0, DRAW_ZIGZAG, STYLE_SOLID, 1, clrDodgerBlue);
-   SetIndexStyle(1, DRAW_ZIGZAG, STYLE_SOLID, 1, clrRed);
+   //--- MQL4-style drawing: the two swing buffers make the line, the rest stay hidden
+   SetIndexStyle(0, DRAW_ZIGZAG, STYLE_SOLID, 1, clrMediumSeaGreen);
+   SetIndexStyle(1, DRAW_ZIGZAG, STYLE_SOLID, 1, clrTomato);
    SetIndexStyle(2, DRAW_NONE);
    SetIndexStyle(3, DRAW_NONE);
    SetIndexStyle(4, DRAW_NONE);
-
    SetIndexEmptyValue(0, 0.0);
    SetIndexEmptyValue(1, 0.0);
 
-   IndicatorDigits(Digits);
    string short_name = StringFormat("SampleTMRZigZag(%d,%d,%d)", InpDepth, InpDeviation, InpBackstep);
    IndicatorShortName(short_name);
+   IndicatorDigits(Digits);
 
    //--- Save short name for deferred self-removal
    g_indicator_short_name = short_name;
@@ -387,7 +285,7 @@ int OnInit()
 }
 
 //+------------------------------------------------------------------+
-//| Custom indicator deinitialization function                         |
+//| Stop: close the SDK session                                      |
 //+------------------------------------------------------------------+
 void OnDeinit(const int reason)
 {
@@ -401,7 +299,7 @@ void OnDeinit(const int reason)
 }
 
 //+------------------------------------------------------------------+
-//| Custom indicator iteration function                               |
+//| New prices: hand them to the class, unless the SDK stopped us    |
 //+------------------------------------------------------------------+
 int OnCalculate(const int rates_total,
                 const int prev_calculated,
@@ -431,7 +329,7 @@ int OnCalculate(const int rates_total,
 }
 
 //+------------------------------------------------------------------+
-//| Timer — SDK heartbeat                                             |
+//| Timer: the SDK heartbeat                                         |
 //+------------------------------------------------------------------+
 void OnTimer()
 {
@@ -448,7 +346,7 @@ void OnTimer()
 }
 
 //+------------------------------------------------------------------+
-//| Chart event — SDK events (termination, token refresh, etc.)        |
+//| Chart events: the SDK's own (termination, token refresh, etc.)   |
 //+------------------------------------------------------------------+
 void OnChartEvent(const int id, const long &lparam, const double &dparam, const string &sparam)
 {

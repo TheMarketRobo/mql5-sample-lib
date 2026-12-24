@@ -2,11 +2,10 @@
 # tools/verify-local.sh — LOCAL MIRROR of this repo's required CI checks
 # (local-ci-fast-feedback P4).
 #
-# Why tools/ and not the fleet-standard scripts/: this repo already tracks the
-# MetaTrader data-folder directory `Scripts/` (MQL sources), and dev machines
-# are case-insensitive (core.ignorecase=true) — a lowercase scripts/ cannot
-# exist as a distinct directory here, and `git add scripts/...` silently
-# no-ops against the tracked Scripts/. Do not "normalize" this path back.
+# Why tools/ and not the fleet-standard scripts/: this repo is laid over a
+# MetaTrader data folder, which has a `Scripts/` directory of its own, and dev
+# machines are case-insensitive (core.ignorecase=true), so a lowercase scripts/
+# would be that same directory. Do not "normalize" this path back.
 #
 # CI source of truth: .github/workflows/ci.yml (workflow "CI").
 # The single ruleset-required context is its aggregator job:
@@ -26,10 +25,10 @@
 #   | sdk-tls-flags           | tools/gate-sdk-tls-flags.sh — same script.                        |
 #   | secret-defaults         | tools/gate-secret-defaults.sh — same script — and then, as the    |
 #   |                         | job's SECOND step, tools/gate-licence-files.sh (gap 17 B3):       |
-#   |                         | LICENSE matches tools/licence.sha256, names only our folders      |
-#   |                         | and equals the SDK's text; THIRD-PARTY.md matches `git ls-files`; |
-#   |                         | the four sample sources carry the SPDX and holder lines. No new   |
-#   |                         | required context: it is a step, not a job.                        |
+#   |                         | LICENSE matches tools/licence.sha256 and equals the SDK's text;   |
+#   |                         | every tracked file is ours (no stock MetaTrader file, nothing     |
+#   |                         | compiled); the four sample sources carry the SPDX and holder      |
+#   |                         | lines. No new required context: it is a step, not a job.          |
 #   | mql4-support-claim      | tools/gate-mql4-support-claim.sh — same script.                    |
 #   | commitlint              | gate_commitlint() — the same packages ci.yml installs             |
 #   |                         | (@commitlint/cli@19 + @commitlint/config-conventional@19) in a    |
@@ -59,10 +58,11 @@
 #   |                    | ⚠️ If it is ever promoted to a CI job it joins required-checks    |
 #   |                    | `needs:` and this header in the SAME PR.                          |
 #   | licence-redproof   | tools/test-gate-licence-files.sh: breaks LICENSE, THIRD-PARTY.md  |
-#   |                    | and the sample headers one rule at a time in a scratch copy and   |
-#   |                    | expects tools/gate-licence-files.sh to go red each time, and      |
-#   |                    | green on the allowed exceptions. A gate nobody has seen fail is a |
-#   |                    | claim, not a gate; CI runs only the gate, not its red-proof.      |
+#   |                    | and the sample headers one rule at a time in a scratch copy,      |
+#   |                    | brings a stock file back in each way it could, and expects        |
+#   |                    | tools/gate-licence-files.sh to go red each time, and green on the |
+#   |                    | allowed exceptions. A gate nobody has seen fail is a claim, not a |
+#   |                    | gate; CI runs only the gate, not its red-proof.                   |
 #   | annotate-tag       | tools/test-annotate-tag.sh: tools/annotate-tag.sh (the step       |
 #   |                    | release-please.yml runs to annotate the tag it cuts, D-16)        |
 #   |                    | against a fake `gh`: two writes for a lightweight tag, none for   |
@@ -84,7 +84,7 @@
 # mirrored step's commands change, update this header and the gates below in the
 # SAME PR.
 #
-# Encoding note: many MQL sources in this repo (the stock MetaQuotes files) are
+# Encoding note: MetaTrader writes profiles, and many of its own sources, in
 # UTF-16LE + CRLF. This script never modifies any file; the only MQL file it
 # reads is the same UTF-8 CSDKConstants.mqh that ci.yml itself reads, with
 # ci.yml's own sed mechanics. (secret-scan reads every file, but scans COPIES in

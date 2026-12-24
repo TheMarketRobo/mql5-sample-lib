@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # tools/test-gate-licence-files.sh — RED-PROVES tools/gate-licence-files.sh.
 # (gap 17 B3, plan gap-closure-7-ownership-and-developers, phase 7; the same idea as the
-# SDK's script of the same name, from block B2.)
+# SDK's script of the same name, from block B2. Phase 22 rewrote the cases when the stock
+# MetaTrader files left the repository, on counsel's answer L3.)
 #
 # A gate that has only ever been seen green is a gate nobody knows can fail
 # (delivery-overhaul P1, "gates that could not fail"). This copies the working tree into a
 # scratch git repo, breaks ONE thing per case, and demands that the gate goes red, naming
 # the thing. Every file the gate requires is removed once; every rule it states is broken
-# once; and the exceptions it allows (a stock file may say "All rights reserved"; a missing
-# SDK checkout is a NOTE, not a pass) are checked too.
+# once, a stock file coming back in each way it could; and the exceptions it allows (a
+# document may name MetaQuotes; a missing SDK checkout is a NOTE, not a pass) are checked too.
 #
-# `add -f`: a tracked file that .gitignore also matches is still tracked, and the generator
-# counts it; the copy must keep it.
+# `add -f`: a tracked file that .gitignore also matches is still tracked, and the gate reads
+# it; the copy must keep it. It is also how a stray compiled program gets in.
 #
 # The SDK pointer is a gitlink: the scratch repo gets the same gitlink entry (same sha) and
 # a plain copy of the SDK's LICENSE under its path, which is all the gate reads there.
@@ -21,7 +22,7 @@
 # `needs:` and tools/verify-local.sh's header in the SAME PR.
 #
 # It copies the tree about to be committed (tracked files plus untracked ones git would
-# not ignore), so `git add` any new file first: THIRD-PARTY.md is generated from the index.
+# not ignore).
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -36,10 +37,10 @@ trap 'rm -rf "$WORK"' EXIT
 BASE="$WORK/base"
 mkdir -p "$BASE"
 python3 -I - "$WORK/files.z" "$SDK_DIR" <<'PY' || { echo "ERROR: could not list the tree."; exit 1; }
-import subprocess, sys
+import os, subprocess, sys
 out, sdk = sys.argv[1], sys.argv[2].encode()
 raw = subprocess.check_output(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"])
-files = [p for p in raw.split(b"\0") if p and p != sdk]
+files = [p for p in raw.split(b"\0") if p and p != sdk and os.path.lexists(p)]
 open(out, "wb").write(b"\0".join(files) + b"\0")
 PY
 tar -c --null -T "$WORK/files.z" -f - | tar -x -C "$BASE" || { echo "ERROR: could not copy the tree."; exit 1; }
@@ -105,8 +106,11 @@ run_case() {
 }
 
 BOT="Experts/sample-ea/SampleTMRBot.mq5"
-HOLDER_BOX="Copyright 2024, TMKR Global, LLC           |"
+BOT4="Experts/sample-ea/SampleTMRBot.mq4"
+ZZ4="Indicators/sample-in/SampleTMRZigZag.mq4"
+HOLDER="$(head -1 LICENSE)"
 SPDX="// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception"
+STOCK_NOTICE='//|                             Copyright 2000-2025, MetaQuotes Ltd. |'
 
 echo "--- the unbroken tree"
 run_case "baseline is green"                              green -                       ':'
@@ -115,18 +119,19 @@ echo "--- every file the gate requires, removed once"
 run_case "LICENSE removed"                                red "LICENSE"                 'rm LICENSE'
 run_case "tools/licence.sha256 removed"                   red "licence.sha256"          'rm tools/licence.sha256'
 run_case "THIRD-PARTY.md removed"                         red "THIRD-PARTY.md"          'rm THIRD-PARTY.md'
-run_case "tools/gen-third-party.sh removed"               red "gen-third-party"         'rm tools/gen-third-party.sh'
 
-echo "--- every rule, broken once"
+echo "--- LICENSE and THIRD-PARTY.md, every rule broken once"
 run_case "LICENSE edited (sha256 differs from the pin)"   red "sha256"                  'printf " " >> LICENSE'
 run_case "LICENSE re-pinned but not opening with its copyright line" red "must open with its copyright line" \
   "{ printf 'Scope\n\n'; cat LICENSE; } > l.tmp; mv l.tmp LICENSE; $REPIN"
 run_case "LICENSE no longer names tools/"                 red "does not name our folder tools/" \
   "sed 's#in tools/,#in the tools folder,#' LICENSE > l.tmp; mv l.tmp LICENSE; $REPIN"
-run_case "LICENSE names a stock folder"                   red "Include/Expert" \
-  "printf '\nSee Include/Expert for details.\n' >> LICENSE; $REPIN"
-run_case "LICENSE names a stock top-level folder"         red "Scripts" \
-  "printf '\nSee Scripts/ for details.\n' >> LICENSE; $REPIN"
+run_case "LICENSE no longer names .github/"               red "does not name our folder .github/" \
+  "sed 's#\.github/#the workflows#' LICENSE > l.tmp; mv l.tmp LICENSE; $REPIN"
+run_case "LICENSE no longer names .githooks/"             red "does not name our folder .githooks/" \
+  "sed 's#\.githooks/#the hooks#' LICENSE > l.tmp; mv l.tmp LICENSE; $REPIN"
+run_case "LICENSE no longer leaves the SDK out"           red "does not name Include/themarketrobo/" \
+  "sed 's#Include/themarketrobo/#one folder#' LICENSE > l.tmp; mv l.tmp LICENSE; $REPIN"
 if [ "$HAVE_SDK_LICENSE" -eq 1 ]; then
   run_case "LICENSE text differs from the SDK's"          red "differs from the SDK's" \
     "sed 's/Version 2.0, January 2004/Version 2.0, January 2005/' LICENSE > l.tmp; mv l.tmp LICENSE; $REPIN"
@@ -135,19 +140,48 @@ if [ "$HAVE_SDK_LICENSE" -eq 1 ]; then
 else
   echo "  skip  the SDK-text cases: no $SDK_DIR/LICENSE in this checkout (initialise the submodule)"
 fi
-run_case "THIRD-PARTY.md edited by hand"                  red "THIRD-PARTY.md"          'printf "\nextra\n" >> THIRD-PARTY.md'
-run_case "a stock file added, THIRD-PARTY.md not regenerated" red "differs from what the tree generates" \
-  'mkdir -p Include/Math/Added && printf "// MetaQuotes\n" > Include/Math/Added/New.mqh'
+run_case "THIRD-PARTY.md does not say where the SDK's notice is" red "THIRD-PARTY-NOTICES.md" \
+  'sed "s#THIRD-PARTY-NOTICES#NOTICES#g" THIRD-PARTY.md > t.tmp; mv t.tmp THIRD-PARTY.md'
+
+echo "--- somebody else's file comes back, in each way it could"
+run_case "a stock library file, in its own folder"        red "Include/Math/Added/New.mqh lies outside our folders" \
+  "mkdir -p Include/Math/Added && printf '%s\n' '$STOCK_NOTICE' > Include/Math/Added/New.mqh"
+run_case "a file with no notice, outside our folders"     red "Images/euro.bmp lies outside our folders" \
+  'mkdir -p Images && printf "BM" > Images/euro.bmp'
+run_case "a stock example (UTF-16) in our sample folder"  red "Indicators/sample-in/ZigZag.mq5 carries MetaQuotes' copyright notice" \
+  "python3 -I -c 'import sys;open(\"Indicators/sample-in/ZigZag.mq5\",\"wb\").write((chr(0xFEFF)+sys.argv[1]+\"\r\n\").encode(\"utf-16-le\"))' '$STOCK_NOTICE'"
+run_case "...and one with no byte-order mark"             red "Indicators/sample-in/ZigZag.set carries MetaQuotes' copyright notice" \
+  "python3 -I -c 'import sys;open(\"Indicators/sample-in/ZigZag.set\",\"wb\").write((sys.argv[1]+\"\r\n\").encode(\"utf-16-le\"))' '$STOCK_NOTICE'"
+run_case "a stock file in the root folder"                red "Object.mqh carries MetaQuotes' copyright notice" \
+  "printf '%s\n' '$STOCK_NOTICE' > Object.mqh"
+run_case "a file under the GNU GPL, in tools/"            red "tools/ap.mqh carries a GNU General Public License notice" \
+  'printf "// under the terms of the GNU General Public License as published by\n" > tools/ap.mqh'
+run_case "a compiled program beside our sample"           red "Indicators/sample-in/SampleTMRZigZag.ex5 is a compiled program" \
+  'printf "EX5" > Indicators/sample-in/SampleTMRZigZag.ex5'
+run_case "...and one for MetaTrader 4"                    red "Experts/sample-ea/SampleTMRBot.ex4 is a compiled program" \
+  'printf "EX4" > Experts/sample-ea/SampleTMRBot.ex4'
+run_case "a macOS folder file"                            red "tools/.DS_Store is a macOS folder file" \
+  'printf "Bud1" > tools/.DS_Store'
+run_case "the SDK's files instead of the pointer"         red "is not a submodule pointer" \
+  "git update-index --force-remove $SDK_DIR"
+
+echo "--- the sample sources, every rule broken once"
 run_case "a sample source lacks the SPDX line"            red "$BOT" \
   "grep -vF '$SPDX' $BOT > t.tmp; mv t.tmp $BOT"
-run_case "a sample source's header names another holder"  red "Indicators/sample-in/SampleTMRZigZag.mq4" \
-  "sed 's/$HOLDER_BOX/Copyright 2024, Somebody Else        |/' Indicators/sample-in/SampleTMRZigZag.mq4 > t.tmp; mv t.tmp Indicators/sample-in/SampleTMRZigZag.mq4"
+run_case "a sample source's header names another holder"  red "$ZZ4: its header does not carry the holder line" \
+  "sed '1,12s/$HOLDER/Copyright 2025, Somebody Else/' $ZZ4 > t.tmp; mv t.tmp $ZZ4"
+run_case "a sample source's header carries another year"  red "$BOT4: its header does not carry the holder line" \
+  "sed '1,12s/$HOLDER/Copyright 2024, TMKR Global, LLC/' $BOT4 > t.tmp; mv t.tmp $BOT4"
 run_case "a sample source's #property copyright names another holder" red "#property copyright" \
-  "sed 's/^#property copyright .*/#property copyright \"Copyright 2024, The Market Robo Inc.\"/' Experts/sample-ea/SampleTMRBot.mq4 > t.tmp; mv t.tmp Experts/sample-ea/SampleTMRBot.mq4"
+  "sed 's/^#property copyright .*/#property copyright \"Copyright 2024, The Market Robo Inc.\"/' $BOT4 > t.tmp; mv t.tmp $BOT4"
+run_case "a sample source says it is based on MetaQuotes' work" red "$ZZ4 names MetaQuotes" \
+  "printf '\n// Based on MetaQuotes ZigzagColor.mq5 sample.\n' >> $ZZ4"
 run_case "a fifth sample source without the SPDX line"    red "Indicators/sample-in/Extra.mq5" \
   'printf "// new\n" > Indicators/sample-in/Extra.mq5'
 run_case "one of the four sample sources is gone"         red "is not tracked" \
-  'rm Indicators/sample-in/SampleTMRZigZag.mq4'
+  "rm $ZZ4"
+
+echo "--- the retired phrases"
 run_case "a file of ours says All rights reserved"        red "README.md" \
   'printf "\nAll rights reserved.\n" >> README.md'
 run_case "...in any case"                                 red "README.md" \
@@ -156,8 +190,8 @@ run_case "a file of ours names the staging host"          red "README.md" \
   'printf "\nhttps://api.staging.themarketrobo.com\n" >> README.md'
 
 echo "--- the allowed exceptions"
-run_case "a stock file may say All rights reserved"       green - \
-  'grep -q "All rights reserved" Scripts/Examples/OpenCL/Double/FFT.mq5'
+run_case "a document may name MetaQuotes"                 green - \
+  'printf "\nMetaQuotes ships the standard library with MetaTrader.\n" >> README.md'
 if [ "$HAVE_SDK_LICENSE" -eq 1 ]; then
   run_case "a checkout without the SDK is a NOTE, not a pass or a failure" green "NOTE" \
     "rm $SDK_DIR/LICENSE"

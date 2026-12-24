@@ -1,6 +1,6 @@
 //+------------------------------------------------------------------+
 //|                                                  SampleTMRBot.mq5 |
-//|                        Copyright 2024, TMKR Global, LLC           |
+//|                        Copyright 2025, TMKR Global, LLC           |
 //|                                        https://themarketrobo.com  |
 //+------------------------------------------------------------------+
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
@@ -37,7 +37,7 @@
 //   - Override on_config_changed() and on_symbol_changed() for live updates
 //
 //+------------------------------------------------------------------+
-#property copyright "Copyright 2024, TMKR Global, LLC"
+#property copyright "Copyright 2025, TMKR Global, LLC"
 #property link      "https://themarketrobo.com"
 #property version   "1.01"
 #property description "Sample EA — TheMarketRobo SDK integration demo (ROBOT product type)"
