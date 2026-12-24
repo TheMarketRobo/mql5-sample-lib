@@ -32,8 +32,13 @@ mql5-sample-lib/
 │   └── SampleTMRZigZag.mq4    # Sample Indicator (MetaTrader 4)
 ├── Include/
 │   └── themarketrobo/         # TheMarketRobo SDK Submodule
+├── LICENSE                    # Licence for the files named in its scope paragraph
+├── THIRD-PARTY.md             # Who wrote the rest of the tree (generated)
 └── README.md
 ```
+
+The rest of the tree is the MetaTrader data folder this kit is laid over: MetaQuotes' standard
+library, examples and profiles, and some compiled files. See [Licence](#licence).
 
 ## The SDK Submodule
 
@@ -89,3 +94,16 @@ The MQL4 version adapts the indicator buffer setup to use MQL4-style `SetIndexBu
 - **Indicator self-removal:** MQL4 does not support programmatic indicator removal (`ChartIndicatorDelete` is MQL5-only). On MQL4, the SDK will stop the timer and alert the user to manually remove the indicator.
 - **Symbol properties:** Some symbol metadata fields (country, sector, industry, etc.) are MQL5-only. These are gracefully omitted on MQL4.
 - **OrderCalcMargin:** MQL4 has no equivalent of `OrderCalcMargin()`. Margin data will be reported as 0 (unavailable) on MQL4.
+
+## Licence
+
+The code in this repository that TMKR Global, LLC wrote (the sample robot in `Experts/sample-ea/`, the sample indicator in `Indicators/sample-in/`, the scripts in `tools/` and the files in the repository's root folder) is licensed under Apache-2.0 WITH LLVM-exception: see [`LICENSE`](LICENSE). It covers nothing else: every other file in this tree belongs to someone else and keeps its own notices, and [`THIRD-PARTY.md`](THIRD-PARTY.md) says which those are. A product distributed through TheMarketRobo also follows the [Programmer Obligations](Include/themarketrobo/docs/PROGRAMMER_OBLIGATIONS.md), which the vendor accepted when joining. The TheMarketRobo name and logo are not licensed.
+
+The licence applies from the first release that carries the `LICENSE` file; earlier releases carry none. Which document governs what:
+
+| Document | What it governs | Whom it binds |
+|---|---|---|
+| [`LICENSE`](LICENSE) | What anyone may do with the files it names: the sample robot, the sample indicator, `tools/` and the root documents | Everyone |
+| [`THIRD-PARTY.md`](THIRD-PARTY.md) | Which files are MetaQuotes' library, examples and profiles, which carry a GNU General Public License notice, and which are compiled; their own notices apply and `LICENSE` grants nothing over them | Anyone who redistributes those files |
+| [`Include/themarketrobo/LICENSE`](Include/themarketrobo/LICENSE) and [`THIRD-PARTY-NOTICES.md`](Include/themarketrobo/THIRD-PARTY-NOTICES.md) | The SDK, a separate repository with its own licence and notices | Everyone, and anyone who redistributes the SDK file it names |
+| [`Include/themarketrobo/docs/PROGRAMMER_OBLIGATIONS.md`](Include/themarketrobo/docs/PROGRAMMER_OBLIGATIONS.md) | What a product distributed through TheMarketRobo must do | Vendors, who accepted it when joining |

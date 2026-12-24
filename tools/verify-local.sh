@@ -24,7 +24,12 @@
 #   |                         | tag in the SDK submodule (three-way: ahead / equal / behind, the  |
 #   |                         | last waived only by SDK_RELEASE_PENDING.md).                      |
 #   | sdk-tls-flags           | tools/gate-sdk-tls-flags.sh — same script.                        |
-#   | secret-defaults         | tools/gate-secret-defaults.sh — same script.                      |
+#   | secret-defaults         | tools/gate-secret-defaults.sh — same script — and then, as the    |
+#   |                         | job's SECOND step, tools/gate-licence-files.sh (gap 17 B3):       |
+#   |                         | LICENSE matches tools/licence.sha256, names only our folders      |
+#   |                         | and equals the SDK's text; THIRD-PARTY.md matches `git ls-files`; |
+#   |                         | the four sample sources carry the SPDX and holder lines. No new   |
+#   |                         | required context: it is a step, not a job.                        |
 #   | mql4-support-claim      | tools/gate-mql4-support-claim.sh — same script.                    |
 #   | commitlint              | gate_commitlint() — the same packages ci.yml installs             |
 #   |                         | (@commitlint/cli@19 + @commitlint/config-conventional@19) in a    |
@@ -53,6 +58,11 @@
 #   |                    | makes running it on every workflow edit a standing local duty.    |
 #   |                    | ⚠️ If it is ever promoted to a CI job it joins required-checks    |
 #   |                    | `needs:` and this header in the SAME PR.                          |
+#   | licence-redproof   | tools/test-gate-licence-files.sh: breaks LICENSE, THIRD-PARTY.md  |
+#   |                    | and the sample headers one rule at a time in a scratch copy and   |
+#   |                    | expects tools/gate-licence-files.sh to go red each time, and      |
+#   |                    | green on the allowed exceptions. A gate nobody has seen fail is a |
+#   |                    | claim, not a gate; CI runs only the gate, not its red-proof.      |
 #   | annotate-tag       | tools/test-annotate-tag.sh: tools/annotate-tag.sh (the step       |
 #   |                    | release-please.yml runs to annotate the tag it cuts, D-16)        |
 #   |                    | against a fake `gh`: two writes for a lightweight tag, none for   |
@@ -175,6 +185,8 @@ gate_commit_msg_hook() {
 # ---------------------------------------------------------------------------
 gate_workflow_lint() { bash "$ROOT/tools/lint-workflows.sh"; }
 gate_annotate_tag()  { bash "$ROOT/tools/test-annotate-tag.sh"; }
+# licence-redproof — the gate's own red-proof. LOCAL-ONLY (gap 17 B3).
+gate_licence_redproof() { bash "$ROOT/tools/test-gate-licence-files.sh"; }
 
 # ---------------------------------------------------------------------------
 # Gates 1-4 — mirror of ci.yml jobs sdk-version-consistency, sdk-tls-flags,
@@ -186,7 +198,13 @@ gate_annotate_tag()  { bash "$ROOT/tools/test-annotate-tag.sh"; }
 # ---------------------------------------------------------------------------
 gate_sdk_version_consistency() { bash "$ROOT/tools/gate-sdk-version-consistency.sh"; }
 gate_sdk_tls_flags()           { bash "$ROOT/tools/gate-sdk-tls-flags.sh"; }
-gate_secret_defaults()         { bash "$ROOT/tools/gate-secret-defaults.sh"; }
+# secret-defaults is one CI job with two steps (gap 17 B3 added the second): both must pass.
+gate_secret_defaults() {
+  local rc=0
+  bash "$ROOT/tools/gate-secret-defaults.sh" || rc=1
+  bash "$ROOT/tools/gate-licence-files.sh"   || rc=1
+  return $rc
+}
 gate_mql4_support_claim()      { bash "$ROOT/tools/gate-mql4-support-claim.sh"; }
 gate_secret_scan()             { bash "$ROOT/tools/gate-secret-scan.sh" --submodules; }
 
@@ -266,6 +284,7 @@ run_gate "commitlint"              gate_commitlint
 run_gate "secret-scan"             gate_secret_scan
 run_gate "commit-msg-hook"         gate_commit_msg_hook
 run_gate "workflow-lint"           gate_workflow_lint
+run_gate "licence-redproof"        gate_licence_redproof
 run_gate "annotate-tag"            gate_annotate_tag
 
 printf '\n=== verify-local summary (required-checks mirror + local-only gates) ===\n%s' "$SUMMARY"
