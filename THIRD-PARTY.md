@@ -3,7 +3,7 @@
 This repository holds no file that someone else wrote.
 
 Up to release 1.5.1 it also held a copy of the standard library, the examples and the profiles that
-MetaQuotes ships with MetaTrader. They are not ours to publish, so release 1.5.2 removed them. The
+MetaQuotes ships with MetaTrader. They are not ours to publish, so release 1.6.1 removed them. The
 older releases and the git history still hold those files, under their own notices, and
 [`LICENSE`](LICENSE) has never covered them.
 

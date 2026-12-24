@@ -10,7 +10,7 @@
 # ── WHAT IT DEFENDS ──────────────────────────────────────────────────────────────────
 # This repository is PUBLIC. Up to 1.5.1, 687 of its 733 files were MetaQuotes' standard
 # library, examples and profiles, and no licence lets us publish them (counsel's answer L3 in
-# hub's decision record 0003). 1.5.2 removed them, and LICENSE now covers every file here but
+# hub's decision record 0003). 1.6.1 removed them, and LICENSE now covers every file here but
 # the SDK. That sentence is true only while every file here is ours. The samples are still used
 # inside a MetaTrader data folder, where MetaTrader puts those same files beside them, so one
 # `git add -A` in such a folder would bring them all back. A published licence cannot be taken
@@ -35,7 +35,7 @@
 #         folder file (.DS_Store);
 #      c. it carries MetaQuotes' copyright notice or a GNU General Public License notice,
 #         whatever its encoding. A notice is the word "copyright" and the name on one line, at
-#         most 60 characters apart: in each of the 442 text files that 1.5.2 removed they were
+#         most 60 characters apart: in each of the 442 text files that 1.6.1 removed they were
 #         at most 27 apart, and a document that only talks about MetaQuotes stays green.
 #   6. One of the four sample sources, or any other .mq4/.mq5/.mqh file under
 #      Experts/sample-ea/ or Indicators/sample-in/, lacks `// SPDX-License-Identifier:
@@ -76,16 +76,6 @@ SDK = "Include/themarketrobo"
 SDK_LICENSE = SDK + "/LICENSE"
 SDK_NOTICE = SDK + "/THIRD-PARTY-NOTICES.md"
 SELF = {"tools/gate-licence-files.sh", "tools/test-gate-licence-files.sh"}
-
-# Four files that rules 5a and 5b would refuse. Nobody named them when the stock files were
-# removed, so they wait for the owner's answer. A line leaves this list with its file, and the
-# list never grows: a new file that breaks rule 5 is removed, not listed.
-WAITING_FOR_THE_OWNER = {
-    ".DS_Store",
-    "Include/.DS_Store",
-    "Profiles/Charts/Default/chart01.chr",
-    "Experts/sample-ea/SampleTMRBot.ex5",
-}
 
 STAGING_RE = re.compile(r"staging\.themarketrobo\.com", re.I)
 RIGHTS_RE = re.compile(r"all\s+rights\s+reserved", re.I)
@@ -194,18 +184,15 @@ if pointers != [SDK]:
     fail("%s is not a submodule pointer, or not the only one (found: %s): the SDK is a "
          "repository of its own and its files are never copied here"
          % (SDK, ", ".join(pointers) or "none"))
-for path in sorted(WAITING_FOR_THE_OWNER - set(tracked)):
-    fail("%s is gone: take its line off WAITING_FOR_THE_OWNER in tools/gate-licence-files.sh" % path)
 for rel in tracked:
-    if rel not in WAITING_FOR_THE_OWNER:
-        if "/" in rel and not rel.startswith(OUR_FOLDERS):
-            fail("%s lies outside our folders (%s and the root folder): LICENSE covers every file "
-                 "here, so only a file we wrote may be added, in one of them"
-                 % (rel, ", ".join(OUR_FOLDERS)))
-        if rel.lower().endswith((".ex4", ".ex5")):
-            fail("%s is a compiled program: publish the source only" % rel)
-        if os.path.basename(rel) == ".DS_Store":
-            fail("%s is a macOS folder file" % rel)
+    if "/" in rel and not rel.startswith(OUR_FOLDERS):
+        fail("%s lies outside our folders (%s and the root folder): LICENSE covers every file "
+             "here, so only a file we wrote may be added, in one of them"
+             % (rel, ", ".join(OUR_FOLDERS)))
+    if rel.lower().endswith((".ex4", ".ex5")):
+        fail("%s is a compiled program: publish the source only" % rel)
+    if os.path.basename(rel) == ".DS_Store":
+        fail("%s is a macOS folder file" % rel)
     raw = read_bytes(rel)
     if raw is None or rel in SELF:
         continue
@@ -254,9 +241,6 @@ for rel in tracked:
             fail("%s:%d names the retired staging host; develop in the Strategy Tester or "
                  "against production with a test license" % (rel, n))
 
-if WAITING_FOR_THE_OWNER:
-    notes.append("%d file(s) wait for the owner's answer: %s"
-                 % (len(WAITING_FOR_THE_OWNER), ", ".join(sorted(WAITING_FOR_THE_OWNER))))
 if fails:
     print("gate-licence-files: FAIL — %d finding(s):" % len(fails))
     for f in fails:
@@ -267,8 +251,8 @@ if fails:
 for n in notes:
     print("gate-licence-files: NOTE — " + n)
 print("gate-licence-files: PASS — LICENSE matches its pin and names our %d folders, all %d tracked "
-      "files are ours (none outside our folders, none compiled, none with somebody else's notice, but "
-      "for the %d listed), %d sample sources carry the SPDX and holder lines, %d files scanned for "
+      "files are ours (none outside our folders, none compiled, none with somebody else's notice), "
+      "%d sample sources carry the SPDX and holder lines, %d files scanned for "
       "\"All rights reserved\" and the staging host."
-      % (len(OUR_FOLDERS), len(tracked), len(WAITING_FOR_THE_OWNER), len(samples), scanned))
+      % (len(OUR_FOLDERS), len(tracked), len(samples), scanned))
 PY

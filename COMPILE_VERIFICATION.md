@@ -14,7 +14,7 @@ mt4_compile_verified: no
 ## Why this file exists (audit `state-path` SDK-12)
 
 `README.md` published **both** platforms as "Fully supported". Measured then, this repo tracked 187
-`.mq5` files (MetaQuotes' examples, removed in 1.5.2, and our 2 samples) and **2** `.mq4` files, and the only rail in the fleet that compiles anything here —
+`.mq5` files (MetaQuotes' examples, removed in 1.6.1, and our 2 samples) and **2** `.mq4` files, and the only rail in the fleet that compiles anything here —
 the scheduled on-box canary at `MQL52026/compile-service/app/verify/canary.py` — defaults
 `platform` to `"mt5"` and defaults its entry point to the `.mq5` twins. **The MQL5 samples are
 compiled by the canary; the MQL4 ones are compiled by nothing.**

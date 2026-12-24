@@ -189,10 +189,6 @@ run_case "...in any case"                                 red "README.md" \
 run_case "a file of ours names the staging host"          red "README.md" \
   'printf "\nhttps://api.staging.themarketrobo.com\n" >> README.md'
 
-echo "--- the files that wait for the owner's answer"
-run_case "one of them is gone, but the gate still lists it" red "Include/.DS_Store is gone" \
-  'rm Include/.DS_Store'
-
 echo "--- the allowed exceptions"
 run_case "a document may name MetaQuotes"                 green - \
   'printf "\nMetaQuotes ships the standard library with MetaTrader.\n" >> README.md'
