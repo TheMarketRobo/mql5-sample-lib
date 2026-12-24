@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.6.1](https://github.com/TheMarketRobo/mql5-sample-lib/compare/v1.6.1...v1.6.1) (2026-12-24)
+
+
+### Features
+
+* **sdk:** advance the sdk to 1.6.0, which reports a robot's trades when asked ([#61](https://github.com/TheMarketRobo/mql5-sample-lib/issues/61)) ([10f6ac9](https://github.com/TheMarketRobo/mql5-sample-lib/commit/10f6ac9b2344379fd240748d5e21533d28634630))
+
+
+### Bug Fixes
+
+* **licence:** publish only our own files, as 1.6.1 ([#62](https://github.com/TheMarketRobo/mql5-sample-lib/issues/62)) ([8950aa8](https://github.com/TheMarketRobo/mql5-sample-lib/commit/8950aa8c145889acc818f214a63c4a4b8a896338))
+
 ## [1.5.1](https://github.com/TheMarketRobo/mql5-sample-lib/compare/v1.5.1...v1.5.1) (2026-12-24)
 
 
