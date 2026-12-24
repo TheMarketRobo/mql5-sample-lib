@@ -2,16 +2,21 @@
 #
 # Manifest mode, seeded at 1.3.1, the TMKR_SDK_VERSION floor P3's gate set.
 # release-please finds the last release by the manifest's version, else reads
-# the commits since bootstrap-sha. The manifest went to 1.5.0 by hand (5791190),
-# so bootstrap-sha is the v1.4.6 release commit (fleet-zero-2026-12 P58, #51).
-# Tags are plain `vX.Y.Z` (include-component-in-tag off).
+# the commits since bootstrap-sha. Tags are plain `vX.Y.Z`
+# (include-component-in-tag off).
 #
 # The wrapper's version and the SDK #define move in LOCKSTEP: ci.yml's
 # sdk-version-consistency gate requires manifest == TMKR_SDK_VERSION == the
 # CLAUDE.md claim, with no waiver (tools/gate-sdk-version-consistency.sh, sites
-# 1-3). So the SDK pointer moves to a new define ON the release PR, with the
-# manifest (releases 1.4.4 #36 and 1.4.5 #43). Merging a release PR is a
-# deliberate act. Its tag is annotated by the last step below (D-16).
+# 1-3). So the SDK pointer moves to a new define together with the manifest:
+#   - ON the release PR (releases 1.4.4 #36 and 1.4.5 #43), or
+#   - in the PR before it (1.5.0 #53 and 1.5.1 #56). The manifest then names a
+#     version that has no release yet, so that PR also moves bootstrap-sha to
+#     the last release's commit, and its squash body ends in `Release-As: X.Y.Z`.
+#     Without both, release-please proposed a downgrade that listed every commit
+#     since the old bootstrap-sha (#50, #51).
+# Merging a release PR is a deliberate act. Its tag is annotated by the last
+# step below (D-16).
 #
 # Bot identity (mql-lane-followups P14, decision D-07): release-please runs with an
 # installation token for the org-owned `themarketrobo-bots` GitHub App. PRs opened
