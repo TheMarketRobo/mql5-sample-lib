@@ -1,8 +1,9 @@
 //+------------------------------------------------------------------+
 //|                                            SampleTMRZigZag.mq4     |
-//|                        Copyright 2024, The Market Robo Inc.       |
+//|                        Copyright 2024, TMKR Global, LLC           |
 //|                                        https://themarketrobo.com   |
 //+------------------------------------------------------------------+
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 //
 // SAMPLE INDICATOR — ZigZagColor + TheMarketRobo SDK (MQL4)
 // ==========================================================
@@ -22,7 +23,7 @@
 //   2. Attach to any chart; ZigZag draws as usual; SDK runs in background
 //
 //+------------------------------------------------------------------+
-#property copyright "Copyright 2024, The Market Robo Inc."
+#property copyright "Copyright 2024, TMKR Global, LLC"
 #property link      "https://themarketrobo.com"
 #property version   "1.00"
 #property description "Sample ZigZag indicator (MQL4) with TheMarketRobo SDK (INDICATOR product type)"
