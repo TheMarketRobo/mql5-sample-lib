@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.1](https://github.com/TheMarketRobo/mql5-sample-lib/compare/v1.5.1...v1.5.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **sdk:** advance the sdk to 1.5.1 and cut the release from v1.5.0 ([#56](https://github.com/TheMarketRobo/mql5-sample-lib/issues/56)) ([0c90405](https://github.com/TheMarketRobo/mql5-sample-lib/commit/0c90405b4639169bfff83c9ec2660535ed992efe))
+
 ## [1.5.0](https://github.com/TheMarketRobo/mql5-sample-lib/compare/v1.5.0...v1.5.0) (2026-12-20)
 
 
