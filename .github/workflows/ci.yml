@@ -13,11 +13,12 @@
 #   sdk-tls-flags           — the indicator transport may not waive TLS hostname/expiry validation.
 #   secret-defaults         — no credential-shaped input or profile value ships a non-empty default
 #                             in this PUBLIC repo. Its SECOND step is tools/gate-licence-files.sh
-#                             (gap 17 B3): LICENSE matches its pin and names only our folders,
-#                             THIRD-PARTY.md matches the tree, and the four sample sources carry
-#                             the SPDX and holder lines. A second STEP, not a new job: no new
-#                             required context exists, so `required-checks`'s `needs:` list, the
-#                             snapshot and the ruleset are untouched (the shape sdk-mql5-lib uses).
+#                             (gap 17 B3): LICENSE matches its pin and its scope is true, every
+#                             tracked file is ours (no stock MetaTrader file, nothing compiled),
+#                             and the four sample sources carry the SPDX and holder lines. A
+#                             second STEP, not a new job: no new required context exists, so
+#                             `required-checks`'s `needs:` list, the snapshot and the ruleset are
+#                             untouched (the shape sdk-mql5-lib uses).
 #   mql4-support-claim      — README's platform claims match the declared compile-verification state.
 #   commitlint              — conventional-commit gate (PR range; pushed head otherwise).
 #
@@ -49,9 +50,8 @@ on:
     #   **/*.mq4, **/*.mq5, **/*.mqh       -> sdk-tls-flags, secret-defaults
     #   **/*.chr, **/*.set                 -> secret-defaults (UTF-16 profile values)
     #   tools/**                           -> the gate implementations themselves
-    #   every tracked file (Images/** too) -> tools/gate-licence-files.sh: THIRD-PARTY.md is
-    #                                         generated from `git ls-files`, so a file added or
-    #                                         removed anywhere changes what it must say
+    #   every tracked file                 -> tools/gate-licence-files.sh: it reads each one and
+    #                                         refuses any that is not ours, wherever it lands
     # `Images/**` was in this list until gap 17 B3 (no gate read a .bmp); it is out now.
     # Only add a path here after checking it against that list.
     paths-ignore:

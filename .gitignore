@@ -8,3 +8,7 @@ Profiles/deleted/02.chr
 Profiles/deleted/03.chr
 Profiles/Charts/Default/chart01.chr
 experts.dat
+# MetaEditor writes these beside the source; tools/gate-licence-files.sh refuses them.
+*.ex4
+*.ex5
+.DS_Store

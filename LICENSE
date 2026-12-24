@@ -1,15 +1,10 @@
-Copyright 2024, TMKR Global, LLC
+Copyright 2025, TMKR Global, LLC
 
-Scope. This licence covers only the files in this repository that TMKR Global,
-LLC wrote and that are named here: the sample robot in Experts/sample-ea/, the
-sample indicator in Indicators/sample-in/, the scripts in tools/, and the files
-in the repository's root folder. It covers nothing else.
-
-Every other file in this repository belongs to someone else and keeps its own
-notices; THIRD-PARTY.md says what they are. This licence grants nothing over
-them. Where one of the files named above says it is based on someone else's
-work, this licence covers our changes to it only. The SDK, in
-Include/themarketrobo/, is a separate repository with its own LICENSE.
+Scope. This licence covers every file in this repository except
+Include/themarketrobo/, which is a separate repository with its own LICENSE.
+It covers the sample robot in Experts/sample-ea/, the sample indicator in
+Indicators/sample-in/, the scripts in tools/, the automation in .github/ and
+.githooks/, and the files in the repository's root folder.
 
 SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 

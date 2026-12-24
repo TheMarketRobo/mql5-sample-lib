@@ -11,36 +11,30 @@ git tag** in `TheMarketRobo/sdk-mql5-lib`. It is the declared-debt half of site 
 | tag **behind** define | allowed **only** while this file declares the exact pending tag below |
 
 ```
-pending_sdk_tag: v1.5.1
+pending_sdk_tag: v1.5.2
 ```
 
 The declared tag must be exactly `v` + the `#define`. The gate fails if it is anything else.
 
 ## Why the lag exists right now
 
-SDK v1.5.1 is written, and its tag is not published yet. The define, its changelog entry and this
-repo's version sites (the `CLAUDE.md` claim, `.release-please-manifest.json`) moved to `1.5.1`
-together on 2026-12-24, because sites 1–3 move in lockstep and only site 6 has a waiver. The
-`v1.5.1` tag on `sdk-mql5-lib` is published by hand once the change is on that repo's `main` and a
-MetaEditor compile of the tree is clean for MQL5 and MQL4, the way v1.4.4 and v1.4.5 were released.
+SDK v1.5.2 is written, and its tag is not published yet. The define, its changelog entry and this
+repo's version sites (the `CLAUDE.md` claim, `.release-please-manifest.json`) moved to `1.5.2`
+together, because sites 1–3 move in lockstep and only site 6 has a waiver. The `v1.5.2` tag on
+`sdk-mql5-lib` is published by hand once the change is on that repo's `main` and a MetaEditor
+compile of the tree is clean for MQL5 and MQL4, the way v1.4.4 and v1.4.5 were released.
 
-v1.5.1 sends a refused heartbeat again with the change results it carries, so a robot no longer
-applies a config or symbol change twice (sdk-mql5-lib #38). It also gives a session that started
-before the terminal's first quote its start time, so `final_stats` counts its trades
-(sdk-mql5-lib #39).
+v1.5.2 changes licence texts and headers, and no statement of the SDK's code but the define: the
+holder line says 2025, the file that adapts somebody else's names both of its licences, and the
+README says when a compiled program owes that file's notice (counsel's answers L1, L2, L4 and L6,
+hub decision record 0003).
 
-**`sdk-mql5-lib` has no `v1.5.0` tag either** (read 2026-12-24). It can still be cut, at
-`e7b22fb8c6edec02088599962031906942f19ee2`: that commit added the licence while the define read
-1.5.0. Cutting it does not repay this debt. The newest tag would still be behind the define, so
-this file stays until `v1.5.1` is published.
+**`sdk-mql5-lib` has no `v1.5.0` and no `v1.5.1` tag either** (read 2026-12-24). Both can still be
+cut, `v1.5.0` at `e7b22fb8c6edec02088599962031906942f19ee2` and `v1.5.1` at
+`5a6c1758213b`. Cutting them does not repay this debt. The newest tag would still be behind the
+define, so this file stays until `v1.5.2` is published.
 
-The same pointer carries the licence (gap 17 B2 and B3): the SDK's own `LICENSE` and
-`THIRD-PARTY-NOTICES.md`, and this repo's `LICENSE` and `THIRD-PARTY.md`. The owner signed off the
-licence texts on 2026-12-23 (hub errand E-5). This repo's own annotated `v1.5.0` tag was cut on
-2026-12-20, before `LICENSE` existed, so it carries none: `v1.5.1` is this repo's first release
-that does.
-
-**To repay the debt:** publish `v1.5.1` on `sdk-mql5-lib` at the commit this repo's gitlink names,
+**To repay the debt:** publish `v1.5.2` on `sdk-mql5-lib` at the commit this repo's gitlink names,
 then **delete this file in the same change** — once tag == define the gate fails while it is still
 present.
 
@@ -55,5 +49,5 @@ skipped:
 | 4 | `aws/src/endpoints/common/sdk-integrator/test/sdk-error-codes.test.ts` | the SDK's generated error catalog matches `catalog.json`, and `TMKR_SDK_VERSION` names the checkout's newest release tag — or a define ahead of it that this file declares pending, which it reads |
 | 5 | `aws/.../sdk-integrator` `MIN_REQUIRED_SDK_VERSION` | the floor below which the integrator refuses to ship vendor output |
 
-Neither moves for this release: v1.5.1 adds no error code and changes no payload's shape, so
+Neither moves for this release: v1.5.2 adds no error code and changes no payload's shape, so
 `MIN_REQUIRED_SDK_VERSION` stays where it was.

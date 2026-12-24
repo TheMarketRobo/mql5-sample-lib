@@ -38,8 +38,8 @@
 # that does not carry the file simply has no hook — git skips a missing hook silently.
 #
 # ⚠️ This repo installs ONE hook, `commit-msg`, and deliberately no pre-commit/pre-push:
-# the UTF-16LE MQL sources here would be corrupted by the fleet's text hooks. The reason
-# is written out in .githooks/commit-msg.
+# the UTF-16LE stock sources this repo carried up to 1.5.1 would have been corrupted by the
+# fleet's text hooks. The reason is written out in .githooks/commit-msg.
 
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 1
