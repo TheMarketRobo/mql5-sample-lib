@@ -82,13 +82,25 @@ The MQL4 version adapts the indicator buffer setup to use MQL4-style `SetIndexBu
 
 ## Quick Start
 
-1. Clone this repository (with submodules): `git clone --recurse-submodules <repo_url>`
+1. Clone this repository (with submodules): `git clone --recurse-submodules https://github.com/TheMarketRobo/mql5-sample-lib.git`
 2. Place the contents logically within your MetaTrader data folder:
    - **MT5:** `MetaTrader 5/MQL5/` directory
    - **MT4:** `MetaTrader 4/MQL4/` directory
 3. Ensure you have an active **API Key** from TheMarketRobo. **For local testing**, generate a new **test license** from your [Vendor Portal](https://vendor.themarketrobo.com) and use its API key with the production API (`https://api.themarketrobo.com`).
 4. Compile the Sample EA or Indicator using MetaEditor.
 5. Attach to a chart and input your API Key to initialize the secure session!
+
+## Download without git
+
+GitHub's **Download ZIP** button does not include git submodules, so the ZIP has an empty
+`Include/themarketrobo/` folder and nothing compiles. The "Source code" downloads on a release page
+are the same.
+
+A release archive that holds the SDK is published with each SDK release. The first one is not out
+yet: until it is, clone the repository with the command in [Quick Start](#quick-start).
+
+If you already have a clone, it keeps working. To make it fetch the SDK over https too, pull and
+then run `git submodule sync`.
 
 ## MQL4 Notes
 

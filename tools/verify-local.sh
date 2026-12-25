@@ -22,6 +22,8 @@
 #   |                         | CLAUDE.md claim, .release-please-manifest.json, and the newest    |
 #   |                         | tag in the SDK submodule (three-way: ahead / equal / behind, the  |
 #   |                         | last waived only by SDK_RELEASE_PENDING.md).                      |
+#   |                         | Its first step is tools/gate-submodule-urls.sh (every submodule   |
+#   |                         | address is https), also run here as the gate `submodule-urls`.    |
 #   | sdk-tls-flags           | tools/gate-sdk-tls-flags.sh — same script.                        |
 #   | secret-defaults         | tools/gate-secret-defaults.sh — same script — and then, as the    |
 #   |                         | job's SECOND step, tools/gate-licence-files.sh (gap 17 B3):       |
@@ -196,6 +198,7 @@ gate_licence_redproof() { bash "$ROOT/tools/test-gate-licence-files.sh"; }
 # The version gate additionally reports (report-only) when the local submodule
 # checkout differs from the recorded gitlink, since CI tests the pinned sha.
 # ---------------------------------------------------------------------------
+gate_submodule_urls()          { bash "$ROOT/tools/gate-submodule-urls.sh"; }
 gate_sdk_version_consistency() { bash "$ROOT/tools/gate-sdk-version-consistency.sh"; }
 gate_sdk_tls_flags()           { bash "$ROOT/tools/gate-sdk-tls-flags.sh"; }
 # secret-defaults is one CI job with two steps (gap 17 B3 added the second): both must pass.
@@ -276,6 +279,7 @@ run_gate() { # <display-name> <function>
 }
 
 run_gate "gate0"                   gate_gate0
+run_gate "submodule-urls"          gate_submodule_urls
 run_gate "sdk-version-consistency" gate_sdk_version_consistency
 run_gate "sdk-tls-flags"           gate_sdk_tls_flags
 run_gate "secret-defaults"         gate_secret_defaults
