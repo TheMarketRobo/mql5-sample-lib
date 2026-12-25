@@ -30,12 +30,11 @@
 #   |                         | compiled); the four sample sources carry the SPDX and holder      |
 #   |                         | lines. No new required context: it is a step, not a job.          |
 #   | mql4-support-claim      | tools/gate-mql4-support-claim.sh — same script.                    |
-#   | commitlint              | gate_commitlint() — the same packages ci.yml installs             |
-#   |                         | (@commitlint/cli@19 + @commitlint/config-conventional@19) in a    |
-#   |                         | throwaway dir, config pinned at tools/commitlint.config.cjs       |
-#   |                         | (file-form of ci.yml's "-x @commitlint/config-conventional"),     |
-#   |                         | linting merge-base(origin/main)..HEAD (the PR range). An EMPTY    |
-#   |                         | range reports NOTICE, never PASS — see gate 0 below.              |
+#   | commitlint              | tools/commitlint-job.sh — THE SAME SCRIPT ci.yml runs, with the   |
+#   |                         | one config tools/commitlint.config.cjs. CI judges the pull        |
+#   |                         | request's title, or on a push the landed commit; never a range.   |
+#   |                         | Here it reads HEAD's message, or the title you will open with:    |
+#   |                         | PR_TITLE='fix(ci): …' bash tools/verify-local.sh.                 |
 #   | secret-scan             | tools/gate-secret-scan.sh --submodules — the same script the      |
 #   | (secret-scan.yml, the   | reusable workflow runs: gitleaks (default rules + .gitleaks.toml) |
 #   |  reusable workflow      | over every file git would commit, this repo's and the SDK         |
@@ -44,9 +43,14 @@
 #
 # NOT MIRRORED — local-only, and labelled as such on purpose (ci-cd-hardening P13):
 #
-#   | gate 0             | template + hook integrity, and the empty-commitlint-range NOTICE. |
+#   | gate 0             | the files copied from hub's masters are byte-identical to them.   |
 #   |                    | Cheap, and it decides in under a second whether the expensive     |
 #   |                    | gates below are even worth running.                               |
+#   | ci-hygiene         | tools/test-ci-hygiene.sh: the Dependabot cooldown and prefix, the |
+#   |                    | title-reading commitlint job, no range lint, no credential kept   |
+#   |                    | after checkout, a time limit per job, the HTTPS tag fetch, one    |
+#   |                    | commitlint config, and the pull request template. No CI job runs  |
+#   |                    | it (hub plan delivery-gates-2026-12, Phase 21).                   |
 #   | commit-msg-hook    | red-proves .githooks/commit-msg: a bad subject must be REFUSED    |
 #   |                    | and a good one accepted. There is no CI job for this — the hook   |
 #   |                    | IS the local tier, and a hook nobody proves is decoration.        |
@@ -69,10 +73,11 @@
 #   |                    | one that is annotated, moved, absent, or a --dry-run. No CI job   |
 #   |                    | runs the release workflow on a PR, so this is its only test.      |
 #
-# The five substantive gates are ONE implementation each, called by both this mirror
-# and ci.yml. That is deliberate: this file used to carry a hand-copy of the version
-# check's sed/grep, and a hand-copy is what drifts. commitlint stays local-only
-# because its CI form uses PR-event shas that do not exist on a laptop.
+# Each required job's check is ONE implementation, called by both this mirror and
+# ci.yml. That is deliberate: this file used to carry a hand-copy of the version
+# check's sed/grep, and a hand-copy is what drifts. commitlint is the same script
+# too; only the text it reads differs, because the title does not exist before the
+# pull request does.
 #
 # One Δ no local mirror can close: CI reads the submodule at the sha the PR PINS and
 # fetches its tags; your checkout may differ. The version gate says so when it does.
@@ -104,16 +109,19 @@ cd "$ROOT" || exit 1
 # ---------------------------------------------------------------------------
 # Gate 0 — the checks every repo's verify:local runs FIRST (ci-cd-hardening P2/P13).
 #
-# No lockfile check: this repo has no package manifest at all (the commitlint packages
-# are installed into a throwaway dir by version, not from a lockfile). What it DOES have
-# is three copied templates, and a copy that has been edited in place is drift that
-# nothing else would ever notice — the repo's own CI stays green while its guard diverges
-# from the other ten repos'.
+# No lockfile check: this repo has no package manifest at all (tools/commitlint-job.sh
+# installs commitlint into a throwaway dir by version, not from a lockfile). What it DOES
+# have is files copied from hub's masters, and a copy that has been edited in place is
+# drift that nothing else would ever notice — the repo's own CI stays green while its
+# guard diverges from the other ten repos'.
 # ---------------------------------------------------------------------------
 gate_gate0() {
   local rc=0
   gate0_assert_template tools/lint-workflows.sh        ../scripts/templates/lint-workflows.sh || rc=1
   gate0_assert_template tools/commit-msg.sh            ../scripts/templates/commit-msg.sh     || rc=1
+  gate0_assert_template tools/commitlint-job.sh        ../scripts/templates/commitlint-job.sh || rc=1
+  gate0_assert_template .github/pull_request_template.md \
+    ../scripts/templates/pull_request_template.md || rc=1
   gate0_assert_template tools/lib/verify-local-gate0.sh ../scripts/lib/verify-local-gate0.sh  || rc=1
   return $rc
 }
@@ -184,6 +192,7 @@ gate_commit_msg_hook() {
 # workflow-lint — actionlint + zizmor against the committed baseline. LOCAL-ONLY.
 # ---------------------------------------------------------------------------
 gate_workflow_lint() { bash "$ROOT/tools/lint-workflows.sh"; }
+gate_ci_hygiene()    { bash "$ROOT/tools/test-ci-hygiene.sh"; }
 gate_annotate_tag()  { bash "$ROOT/tools/test-annotate-tag.sh"; }
 # licence-redproof — the gate's own red-proof. LOCAL-ONLY (gap 17 B3).
 gate_licence_redproof() { bash "$ROOT/tools/test-gate-licence-files.sh"; }
@@ -219,35 +228,13 @@ gate_commitlint() {
     echo "ERROR: npm not found on PATH (commitlint needs Node — CI uses Node 24)."
     return 1
   fi
-  # An EMPTY range is a NOTICE, never a PASS (ci-cd-hardening P13, gate 0 rule 2):
-  # `commitlint --from X --to X` exits 0 because there is nothing to lint, and reporting
-  # PASS from that claims a gate ran when nothing did — the vacuous-green shape, inside
-  # the very tool meant to prevent it. rc 3 propagates to the runner as NOTE.
-  gate0_commitlint_range origin/main
-  local range_rc=$?
-  [ "$range_rc" -eq 0 ] || return "$range_rc"
-
-  local base head_sha
-  base="$(git merge-base origin/main HEAD)" || return 1
-  head_sha="$(git rev-parse HEAD)"
-  local tmp rc
-  tmp="$(mktemp -d)" || return 1
-  echo "linting range: ${base}..HEAD"
-  echo "installing @commitlint/cli@19 + @commitlint/config-conventional@19 (throwaway: $tmp)"
-  if ! (cd "$tmp" && npm install --no-save --no-audit --no-fund --loglevel=error \
-        @commitlint/cli@19 @commitlint/config-conventional@19); then
-    rm -rf "$tmp"
-    echo "ERROR: npm install of commitlint failed."
-    return 1
+  # CI judges the pull request's title, which does not exist before the pull request does,
+  # so say which text this run judges.
+  if [ -z "${PR_TITLE:-}" ]; then
+    echo "commitlint: no PR_TITLE given, so this reads HEAD's message. CI reads the pull request's"
+    echo "  title: PR_TITLE='fix(ci): …' bash tools/verify-local.sh judges the one you will open with."
   fi
-  # The pinned config is copied NEXT TO the throwaway node_modules so its
-  # `extends` resolves against the packages installed there.
-  cp "$ROOT/tools/commitlint.config.cjs" "$tmp/commitlint.config.cjs" || { rm -rf "$tmp"; return 1; }
-  "$tmp/node_modules/.bin/commitlint" --config "$tmp/commitlint.config.cjs" \
-    --from "$base" --to HEAD --verbose
-  rc=$?
-  rm -rf "$tmp"
-  return $rc
+  bash "$ROOT/tools/commitlint-job.sh"
 }
 
 # ---------------------------------------------------------------------------
@@ -284,6 +271,7 @@ run_gate "commitlint"              gate_commitlint
 run_gate "secret-scan"             gate_secret_scan
 run_gate "commit-msg-hook"         gate_commit_msg_hook
 run_gate "workflow-lint"           gate_workflow_lint
+run_gate "ci-hygiene"              gate_ci_hygiene
 run_gate "licence-redproof"        gate_licence_redproof
 run_gate "annotate-tag"            gate_annotate_tag
 

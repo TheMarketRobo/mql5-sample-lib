@@ -228,10 +228,12 @@ bash tools/install-hooks.sh --check  # report only
 ```
 
 The hook's rules are `tools/commit-msg.sh`, a **byte-identical copy** of hub's
-`scripts/templates/commit-msg.sh`; `.githooks/commit-msg` is a thin shim supplying only this repo's
-type vocabulary. 🚫 Never edit the copy in place — `verify-local.sh`'s `gate0` `cmp`s it against
-hub's master and a forked rule set is drift by definition. `--no-verify` is emergency-only and the
-commit body must say why; CI runs the full `commitlint` and will red the PR anyway.
+`scripts/templates/commit-msg.sh`; `.githooks/commit-msg` is a thin shim that reads this repo's
+types from `tools/commitlint.config.cjs`, the one commitlint config, which CI's job reads too.
+🚫 Never edit the copy in place — `verify-local.sh`'s `gate0` `cmp`s it against hub's master and a
+forked rule set is drift by definition. `--no-verify` is emergency-only and the commit body must say
+why. CI does not lint a branch's commits: it lints the pull request's title, and on `main` the
+commit that landed.
 
 **Tier 3 — the full required-checks mirror:**
 
@@ -259,7 +261,7 @@ answer, asserted equal to both the `needs:` list and the live branch ruleset by 
 | `secret-defaults` | `tools/gate-secret-defaults.sh` — same script. No credential-shaped `input string` default or `.chr`/`.set` profile value is non-empty (UTF-16 decoded before matching). **Its second step** (gap 17 B3) is `tools/gate-licence-files.sh`: `LICENSE` matches `tools/licence.sha256`, opens with its copyright line, names each of our folders and the SDK it leaves out, and equals the SDK's text (a NOTE, never a pass, where the SDK is not checked out); `THIRD-PARTY.md` says where the SDK's MIT notice is; every tracked file is ours — none outside our folders and the root, none compiled, none with MetaQuotes' or a GPL notice in any encoding; the four sample sources never name MetaQuotes, and carry the SPDX line, the holder line and a matching `#property copyright`; no file carries the old rights-reserved line or names the retired staging host. A step, not a job: no new required context |
 | `mql4-support-claim` | `tools/gate-mql4-support-claim.sh` — same script. `README.md`'s "Fully supported" claims ⇔ `COMPILE_VERIFICATION.md`'s declared state, in both directions |
 | `secret-scan` | `tools/gate-secret-scan.sh --submodules` — the same script the reusable `.github/workflows/secret-scan.yml` runs (ci.yml calls it; it also runs on every push to `main`, unfiltered and never cancelled). gitleaks with the default rules plus `.gitleaks.toml` over every file git would commit, this repo's and the SDK submodule's, UTF-16 transcoded to UTF-8 in a scratch copy first; a canary PEM block must be refused before the verdict counts. Every exception lives in `.gitleaks.toml` with its reason (inline `gitleaks:allow` is not honoured) |
-| `commitlint` | the same packages ci.yml installs (`@commitlint/cli@19` + `@commitlint/config-conventional@19`, config pinned at `tools/commitlint.config.cjs`) over `merge-base(origin/main)..HEAD`. An **empty** range reports `NOTE`, never `PASS` — `commitlint` exits 0 on zero commits, and calling that a pass claims a gate ran when nothing did |
+| `commitlint` | `tools/commitlint-job.sh` — the same script ci.yml runs, a byte copy of hub's, with `tools/commitlint.config.cjs`. CI lints what lands: the pull request's title (also with the squash's ` (#N)`), or on a push to `main` the landed commit; never a range. Locally it reads `HEAD`'s message, or the title you pass: `PR_TITLE='fix(ci): …' bash tools/verify-local.sh` |
 
 **Sites 4–5 of SDK version identity live outside this repo.** The gate checks four of the six
 sites from here; the other two are in the private `aws/` repo, which this repo's CI does not check out:
@@ -272,11 +274,13 @@ sites from here; the other two are in the private `aws/` repo, which this repo's
 `SDK_RELEASE_PENDING.md` exists only while the newest SDK tag lags the define (the site-6 waiver);
 delete it in the same change that makes tag == define. There is no waiver for sites 1–3.
 
-The verb also runs five **local-only** gates, labelled as such in its header so nobody mistakes
-them for CI: `gate0` (the three copied templates are byte-identical to hub's), `commit-msg-hook`
+The verb also runs six **local-only** gates, labelled as such in its header so nobody mistakes
+them for CI: `gate0` (the files copied from hub's masters are byte-identical to them), `commit-msg-hook`
 (red-proves the hook — a bad subject must be REFUSED and a good one accepted; "the file exists" is
 a claim every uninstalled hook could also make), `workflow-lint` (`tools/lint-workflows.sh` =
 `actionlint` + `zizmor --pedantic` against the committed `.github/zizmor-baseline.txt`),
+`ci-hygiene` (`tools/test-ci-hygiene.sh`: the Dependabot cooldown, the title-reading `commitlint`
+job, no credential kept after a checkout, a time limit per job, and the other rows of its header),
 `licence-redproof` (`tools/test-gate-licence-files.sh`: in a scratch copy it breaks `LICENSE`, `THIRD-PARTY.md` and the sample
 headers one rule at a time, and brings a stock file back in each way one could come back; it expects `gate-licence-files.sh` to go
 red each time and green on its allowed exceptions), and
@@ -292,7 +296,9 @@ also fails until it is deleted. 🚫 Never add a row to silence a new finding �
 say in the row's reason why the risk is accepted. P13 took this repo from 26 findings to 7 (every
 High to zero) by SHA-pinning every action, moving `release-please`'s write scopes onto its one job,
 reading commitlint's `${{ }}` values through `env:`, and setting `persist-credentials: false` on the
-four checkouts that make no later git network call.
+four checkouts that make no later git network call. Since delivery-gates-2026-12 Phase 21 **no
+checkout keeps a credential**: the SDK's tags are fetched over anonymous HTTPS (the SDK is public),
+and `commitlint` runs a copied script instead of an inline install. The baseline holds two rows.
 
 `.github/workflows/release-please.yml` runs on pushes to `main` only (release automation) — it is
 not a PR gate and is not mirrored. **Its tags are annotated (hub plan fleet-zero-2026-12, D-16).**

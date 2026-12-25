@@ -12,5 +12,5 @@ aggregator: required-checks
 needs: sdk-version-consistency,sdk-tls-flags,secret-defaults,mql4-support-claim,commitlint,secret-scan
 conditional_needs:
 ruleset_contexts: required-checks
-ruleset_integrations: required-checks=any
-ruleset_read: 2026-12-14 UTC (read live from GitHub on 2026-12-14)
+ruleset_integrations: required-checks=15368
+ruleset_read: 2026-12-25 UTC (read live from GitHub on 2026-12-25)

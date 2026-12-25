@@ -13,12 +13,16 @@ version: 2
 # Dependabot PR would open red.
 #
 # Actions-only: this is an MQL5 source SDK with no package manifest. Merging tags a release.
+#
+# A release waits seven days before a pull request offers it (`cooldown`), so a bad one has time to
+# be pulled (hub plan delivery-gates-2026-12). Security updates do not wait.
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday }
     open-pull-requests-limit: 5
-    commit-message: { prefix: chore, include: scope }
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: ci, include: scope }
     groups:
       actions-minor-patch:
         update-types: [minor, patch]
