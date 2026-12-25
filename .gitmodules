@@ -1,3 +1,3 @@
 [submodule "Include/themarketrobo"]
 	path = Include/themarketrobo
-	url = git@github.com:TheMarketRobo/sdk-mql5-lib.git
+	url = https://github.com/TheMarketRobo/sdk-mql5-lib.git
