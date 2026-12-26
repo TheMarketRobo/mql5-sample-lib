@@ -31,7 +31,9 @@
 #   |                         | every tracked file is ours (no stock MetaTrader file, nothing     |
 #   |                         | compiled); the four sample sources carry the SPDX and holder      |
 #   |                         | lines. No new required context: it is a step, not a job.          |
-#   | mql4-support-claim      | tools/gate-mql4-support-claim.sh — same script.                    |
+#   | mql4-support-claim      | tools/gate-mql4-support-claim.sh — same script. Here it also      |
+#   |                         | reads the compile service's list in ../MQL52026, which CI does    |
+#   |                         | not check out.                                                    |
 #   | commitlint              | gate_commitlint() — the same packages ci.yml installs             |
 #   |                         | (@commitlint/cli@19 + @commitlint/config-conventional@19) in a    |
 #   |                         | throwaway dir, config pinned at tools/commitlint.config.cjs       |
@@ -70,6 +72,14 @@
 #   |                    | against a fake `gh`: two writes for a lightweight tag, none for   |
 #   |                    | one that is annotated, moved, absent, or a --dry-run. No CI job   |
 #   |                    | runs the release workflow on a PR, so this is its only test.      |
+#   | release-archive    | tools/test-build-release-archive.sh: unpacks what                 |
+#   |                    | tools/build-release-archive.sh writes, compares it with this      |
+#   |                    | commit and the SDK commit its pointer names, and expects no       |
+#   |                    | archive where the SDK is absent or a tag names another version.   |
+#   | docs               | tools/test-docs.sh: what README.md, CLAUDE.md and the other       |
+#   |                    | documents say of the SDK, the terminals, the archive and the aws  |
+#   |                    | repository. The last part needs aws beside hub's other            |
+#   |                    | repositories, so it is no CI job.                                 |
 #
 # The five substantive gates are ONE implementation each, called by both this mirror
 # and ci.yml. That is deliberate: this file used to carry a hand-copy of the version
@@ -187,6 +197,8 @@ gate_commit_msg_hook() {
 # ---------------------------------------------------------------------------
 gate_workflow_lint() { bash "$ROOT/tools/lint-workflows.sh"; }
 gate_annotate_tag()  { bash "$ROOT/tools/test-annotate-tag.sh"; }
+gate_release_archive() { bash "$ROOT/tools/test-build-release-archive.sh"; }
+gate_docs()          { bash "$ROOT/tools/test-docs.sh"; }
 # licence-redproof — the gate's own red-proof. LOCAL-ONLY (gap 17 B3).
 gate_licence_redproof() { bash "$ROOT/tools/test-gate-licence-files.sh"; }
 
@@ -290,6 +302,8 @@ run_gate "commit-msg-hook"         gate_commit_msg_hook
 run_gate "workflow-lint"           gate_workflow_lint
 run_gate "licence-redproof"        gate_licence_redproof
 run_gate "annotate-tag"            gate_annotate_tag
+run_gate "release-archive"         gate_release_archive
+run_gate "docs"                    gate_docs
 
 printf '\n=== verify-local summary (required-checks mirror + local-only gates) ===\n%s' "$SUMMARY"
 printf '  NOTE = the gate ran but had nothing to examine (never counted as a pass).\n'

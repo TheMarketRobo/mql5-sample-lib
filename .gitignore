@@ -12,3 +12,6 @@ experts.dat
 *.ex4
 *.ex5
 .DS_Store
+# tools/build-release-archive.sh writes it here; a release publishes it, git does not carry it.
+mql5-sample-lib-with-sdk-*.zip
+mql5-sample-lib-with-sdk-*.zip.part

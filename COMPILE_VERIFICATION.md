@@ -1,44 +1,43 @@
-# Compile verification — which platforms a rail actually compiles
+# Compile verification: what is checked on each platform
 
-This file records, per MetaTrader platform, whether an **automated rail compiles the samples in
-this repo**. It is the source of truth for the Platform Support table in `README.md`, and CI
-(`.github/workflows/ci.yml`, job `mql4-support-claim`) fails if the two disagree.
+This file records, per MetaTrader platform, whether **MetaEditor compiles the samples in this
+repository by itself, on every change**. It is the source of truth for the Platform Support table in
+`README.md`, and CI (`.github/workflows/ci.yml`, job `mql4-support-claim`) fails if the two disagree.
 
 The machine-readable lines are these two; do not reword them:
 
 ```
 mt5_compile_verified: yes
-mt4_compile_verified: no
+mt4_compile_verified: yes
 ```
 
-## Why this file exists (audit `state-path` SDK-12)
+## What runs by itself
 
-`README.md` published **both** platforms as "Fully supported". Measured then, this repo tracked 187
-`.mq5` files (MetaQuotes' examples, removed in 1.6.1, and our 2 samples) and **2** `.mq4` files, and the only rail in the fleet that compiles anything here —
-the scheduled on-box canary at `MQL52026/compile-service/app/verify/canary.py` — defaults
-`platform` to `"mt5"` and defaults its entry point to the `.mq5` twins. **The MQL5 samples are
-compiled by the canary; the MQL4 ones are compiled by nothing.**
+| Check | MetaTrader 5 | MetaTrader 4 |
+|---|---|---|
+| MetaEditor compiles the sample Expert Advisor and the sample indicator. An error or a warning fails the check | `SampleTMRBot.mq5`, `SampleTMRZigZag.mq5` | `SampleTMRBot.mq4`, `SampleTMRZigZag.mq4` |
+| The SDK's headers run in a simulated terminal, through the life of a session | yes | yes |
+| A compiled program runs on a live chart, and its journal is read | yes, with the sample indicator | **no** |
 
-"Fully supported" was therefore an unbacked claim on the one surface that is already public. The
-SDK's MQL4 support is genuinely *built* — `TMR_Platform.mqh` is a real dual-platform compatibility
-layer with `#ifdef __MQL4__` sentinel blocks (audit §F.3) — it is simply not *verified*. The README
-now says that, and this file is what makes the distinction machine-checkable instead of prose.
+- **The compile** is made by TheMarketRobo's compile service, the one that also builds the products
+  (`MQL52026`, `compile-service/scripts/ci/compile_smoke.py`). It compiles the four samples on every
+  change of its own repository and again before each of its releases, with the SDK it builds products
+  with. A check there compares its copies of the samples and of the SDK with this repository's.
+- **The simulated terminal** is the SDK's own test, `Include/themarketrobo/tools/test-session-lifecycle.sh`.
+- **MetaTrader 4 has no live check.** Both of its samples are compiled, and no automatic check puts a
+  MetaTrader 4 program on a chart. So run your own product on a MetaTrader 4 demo account before you
+  publish it.
 
-## Flipping MQL4 to verified
+## When this changes
 
-The MQL4 half of SDK-12 belongs to the `MQL52026` lane, not to this repo — `canary.py` lives there.
-When that lane points the canary at the `.mq4` samples (`VERIFY_CANARY_PLATFORM=mt4`, audit §G
-recommendation 6):
+`tools/gate-mql4-support-claim.sh` holds the lines above in both directions:
 
-1. Set `mt4_compile_verified: yes` above.
-2. Update the MQL4 row in `README.md`'s Platform Support table to match the MQL5 row's wording.
-3. Both in the **same PR** — the `mql4-support-claim` gate fails if they drift, in either direction:
-   claiming "Fully supported" without the declaration, *or* declaring `yes` while the README still
-   hedges. A stale hedge is a smaller harm than a stale overclaim, but it is still a lie.
+- `README.md` says "Fully supported" for a platform exactly when its line says `yes`;
+- a line says `yes` exactly when the compile service's list holds both samples of that platform. This
+  half runs where that repository is beside this one, not in CI.
 
-## Scope note
+So a sample that leaves the list, or a new one, changes the list, the line above and the row in
+`README.md` together.
 
-This file describes **compile** verification only — that MetaEditor produces a binary from the
-tracked sources. It says nothing about runtime behaviour on either platform; the canary's
-attach-and-observe step is a separate guarantee, and neither covers a `mode=marketplace`
-SDK-bearing indicator entry on either dialect (audit MQL-5, open).
+This file is about the samples as they are here. That a product of your own compiles, and that it
+trades as you mean it to, is yours to test.
