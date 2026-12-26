@@ -4,8 +4,9 @@
 #
 #   1. this commit: one archive, named after the version of the SDK the commit points at. Unpacked, it
 #      holds the four samples, the SDK's main header, and every file that these include but the
-#      standard library's; both licences and the SDK's notice; every file its documents link to. It
-#      holds nothing that only builds or checks a repository, and nothing compiled;
+#      standard library's; both licences and the SDK's notice; every file its documents link to. Each
+#      file is the committed one, byte for byte. Nothing in it only builds or checks a repository, and
+#      nothing is compiled;
 #   2. the files are the committed ones: a changed file, a new one and an SDK checkout on another
 #      commit do not get in, and the script says so;
 #   3. the same commit gives the same archive, byte for byte;
@@ -61,6 +62,7 @@ check $? "one file, $NAME"
 
 mkdir -p "$WORK/unpacked"
 python3 -I - "$WORK/this/$NAME" "$WORK/unpacked" "$ROOT" "$SDK" <<'PY'
+import hashlib
 import os
 import re
 import subprocess
@@ -130,15 +132,26 @@ extra = [f for f in files if ours.search(f)]
 check(not extra, "nothing that only builds or checks a repository, and nothing compiled", extra)
 
 
-def committed(at, commit):
-    names = subprocess.run(["git", "-C", at, "ls-tree", "-r", "-z", "--name-only", commit], check=True, stdout=subprocess.PIPE)
-    return [n for n in names.stdout.decode().split("\0") if n.endswith((".mq4", ".mq5", ".mqh")) and not n.startswith("tools/")]
+def committed(at, commit, folder=""):
+    """{path: git's id of its content} of a commit."""
+    rows = subprocess.run(["git", "-C", at, "ls-tree", "-r", "-z", commit], check=True, stdout=subprocess.PIPE)
+    rows = [row.split("\t", 1) for row in rows.stdout.decode().split("\0") if row]
+    return {folder + name: about.split()[2] for about, name in rows}
 
 
-pointer = subprocess.run(["git", "-C", repository, "ls-tree", "HEAD", "--", sdk], check=True, stdout=subprocess.PIPE)
-sources = committed(repository, "HEAD") + [f"{sdk}/{n}" for n in committed(f"{repository}/{sdk}", pointer.stdout.split()[2].decode())]
+def content(path):
+    with open(os.path.join(folder, path), "rb") as fh:
+        body = fh.read()
+    return hashlib.sha1(b"blob %d\0" % len(body) + body).hexdigest()
+
+
+ids = committed(repository, "HEAD")
+ids.update(committed(f"{repository}/{sdk}", ids[sdk], f"{sdk}/"))
+sources = [s for s in ids if s.endswith((".mq4", ".mq5", ".mqh")) and not s.startswith(("tools/", f"{sdk}/tools/"))]
 absent = [s for s in sources if s not in files]
 check(len(sources) > 20 and not absent, f"all {len(sources)} MQL files of the two commits", absent)
+other = [f for f in files if content(f) != ids.get(f)]
+check(not other, f"each of its {len(files)} files as it was committed", other)
 sys.exit(1 if bad else 0)
 PY
 check $? "the archive is whole"
@@ -184,7 +197,7 @@ holds "$Z" Experts/Sample.mq5 first && holds "$Z" "$SDK/Header.mqh" first; check
 grep -q 'not committed' "$WORK/out" && grep -q 'another commit' "$WORK/out"; check $? "the script says both"
 
 echo "twice"
-sleep 1
+sleep 2      # an archive counts time in steps of two seconds
 build "$LIB" "$WORK/again" && cmp -s "$Z" "$WORK/again/mql5-sample-lib-with-sdk-9.8.7.zip"
 check $? "the same commit gives the same archive"
 

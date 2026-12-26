@@ -79,8 +79,7 @@ if entry[:2] != ["160000", "commit"]:
     stop(f"this commit has no submodule at {SDK}.")
 pointer = entry[2]
 sdk = os.path.join(root, SDK)
-inside = (git("rev-parse", "--show-toplevel", at=sdk) or b"").decode().strip()
-if not inside or os.path.realpath(inside) != os.path.realpath(sdk) or git("cat-file", "-e", pointer + "^{commit}", at=sdk) is None:
+if git("cat-file", "-e", pointer + "^{commit}", at=sdk) is None:
     stop(f"the SDK's commit {pointer[:12]} is not here. Fetch it: git submodule update --init {SDK}")
 
 content = files(head)
