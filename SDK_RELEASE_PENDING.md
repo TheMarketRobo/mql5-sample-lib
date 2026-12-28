@@ -11,23 +11,23 @@ git tag** in `TheMarketRobo/sdk-mql5-lib`. It is the declared-debt half of site 
 | tag **behind** define | allowed **only** while this file declares the exact pending tag below |
 
 ```
-pending_sdk_tag: v1.6.2
+pending_sdk_tag: v1.7.1
 ```
 
 The declared tag must be exactly `v` + the `#define`. The gate fails if it is anything else.
 
 ## Why the lag exists right now
 
-SDK v1.6.2 is written, and its tag is not published yet. The define, its changelog entry and this
-repo's version sites (the `CLAUDE.md` claim, `.release-please-manifest.json`) moved to `1.6.2`
-together, because sites 1–3 move in lockstep and only site 6 has a waiver. The `v1.6.2` tag on
+SDK v1.7.1 is written, and its tag is not published yet. The define, its changelog entry and this
+repo's version sites (the `CLAUDE.md` claim, `.release-please-manifest.json`) moved to `1.7.1`
+together, because sites 1–3 move in lockstep and only site 6 has a waiver. The `v1.7.1` tag on
 `sdk-mql5-lib` is published by hand once the change is on that repo's `main` and a MetaEditor
-compile of the tree is clean for MQL5 and MQL4, the way v1.4.4, v1.4.5 and v1.6.1 were released.
+compile of the tree is clean for MQL5 and MQL4, the way v1.4.5, v1.6.1 and v1.7.0 were released.
 
-v1.6.2 stores an indicator's session state safely. It takes over the files that a build with an
+v1.7.1 stores an indicator's session state safely. It takes over the files that a build with an
 older SDK left on the indicator's chart.
 
-**To repay the debt:** publish `v1.6.2` on `sdk-mql5-lib` at the commit this repo's gitlink names,
+**To repay the debt:** publish `v1.7.1` on `sdk-mql5-lib` at the commit this repo's gitlink names,
 then **delete this file in the same change** — once tag == define the gate fails while it is still
 present.
 
@@ -40,7 +40,7 @@ skipped:
 | Site | Where | What it asserts |
 |---|---|---|
 | 4 | `aws/src/endpoints/common/sdk-integrator/test/sdk-error-codes.test.ts` | the SDK's generated error catalog matches `catalog.json`, and `TMKR_SDK_VERSION` names the checkout's newest release tag — or a define ahead of it that this file declares pending, which it reads |
-| 5 | `aws/.../sdk-integrator` `MIN_REQUIRED_SDK_VERSION` | the floor below which the integrator refuses to ship vendor output |
+| 5 | `aws/.../sdk-integrator` `MIN_REQUIRED_SDK_VERSION` | the version that an integrated file names in the note at its top, for the vendor who compiles it |
 
-Neither moves for this release: v1.6.2 adds no error code and changes no payload's shape, so
+Neither moves for this release: v1.7.1 adds no error code and changes no payload's shape, so
 `MIN_REQUIRED_SDK_VERSION` stays where it was.

@@ -1,23 +1,24 @@
 #!/usr/bin/env bash
-# tools/gate-mql4-support-claim.sh — the README may not overclaim (audit state-path SDK-12).
+# tools/gate-mql4-support-claim.sh — what the README says of a platform is what is verified
+# (audit state-path SDK-12).
 #
 # ONE implementation, called by BOTH .github/workflows/ci.yml (job `mql4-support-claim`)
 # and tools/verify-local.sh.
 #
-# What it defends. README.md published BOTH platforms as "Fully supported" while the
-# only rail in the fleet that compiles anything here — the scheduled canary at
-# MQL52026/compile-service/app/verify/canary.py — defaults `platform` to "mt5" and
-# defaults its entry point to the .mq5 twins. The MQL5 samples are compiled by the
-# canary; the MQL4 ones are compiled by nothing. On a PUBLIC repo that is a claim a
-# vendor plans around.
+# What it defends. On a PUBLIC repo "Fully supported" is a claim that a vendor plans around, so
+# it has to rest on something that runs: MetaEditor compiles both samples of that platform on
+# every change of the compile service (MQL52026, compile-service/scripts/ci/compile_smoke.py).
 #
-# The invariant, in BOTH directions:
-#   README says "Fully supported" for a platform  <=>  COMPILE_VERIFICATION.md
-#   declares `<platform>_compile_verified: yes`.
+# Two invariants, each in BOTH directions:
+#   1. README says "Fully supported" for a platform  <=>  COMPILE_VERIFICATION.md
+#      declares `<platform>_compile_verified: yes`.
+#   2. COMPILE_VERIFICATION.md declares yes for a platform  <=>  the compile service's list
+#      holds both samples of that platform. This half needs that repository beside this one,
+#      as it is on a developer's machine in hub. CI does not check it out: there the gate
+#      prints a NOTE and holds the first invariant alone.
 #
-# Both directions matter. A stale overclaim is the larger harm, but a stale hedge —
-# still warning about MQL4 after the canary starts covering it — is also a lie, and
-# leaving it unenforced is how the hedge becomes permanent.
+# Both directions matter. A claim without a check behind it is the larger harm, but a doubt
+# that stays in the README after the check exists keeps vendors from a platform that works.
 #
 # Portability: parsing is python3, never shell regex.
 set -u
@@ -30,7 +31,7 @@ for f in README.md COMPILE_VERIFICATION.md; do
 done
 
 python3 - <<'PY'
-import re, sys
+import os, re, sys
 
 FULL = "Fully supported"
 decl  = open("COMPILE_VERIFICATION.md", encoding="utf-8").read()
@@ -77,10 +78,36 @@ for plat in ("mt5", "mt4"):
             "both in the same PR."
         )
 
+# --- the evidence: which samples the compile service compiles ----------------------
+SMOKE = "../MQL52026/compile-service/scripts/ci/compile_smoke.py"
+SAMPLES = ("SampleTMRBot", "SampleTMRZigZag")
+compared = os.path.isfile(SMOKE)
+if compared:
+    entries = re.findall(r'Compile\(\s*"[^"]*",\s*"(mt[45])",\s*"([^"]+)"', open(SMOKE, encoding="utf-8").read())
+    if not entries:
+        fail.append(f"{SMOKE} has no Compile(...) row this gate can read: its form has changed, so bring the gate up to it.")
+    for plat, yes in declared.items() if entries else ():
+        names = [f"{s}.mq{plat[-1]}" for s in SAMPLES]
+        listed = [n for n in names if any(p == plat and e.endswith("/" + n) for p, e in entries)]
+        print(f"  compiled  {plat}: {', '.join(listed) or 'none'}")
+        if yes and listed != names:
+            fail.append(
+                f"COMPILE_VERIFICATION.md declares {plat}_compile_verified: yes, but the compile service's "
+                f"list does not hold {' and '.join(n for n in names if n not in listed)}."
+            )
+        if not yes and listed == names:
+            fail.append(
+                f"COMPILE_VERIFICATION.md declares {plat}_compile_verified: no, but the compile service "
+                f"compiles {' and '.join(names)} on every change. Say yes, and update README.md with it."
+            )
+else:
+    print(f"  NOTE      {SMOKE} is not beside this repository: the declaration was not compared with it.")
+
 if fail:
     print()
     for f in fail:
         print(f"ERROR: {f}")
     sys.exit(1)
-print("\nREADME platform claims match the declared compile-verification state.")
+print("\nREADME platform claims match the declared compile-verification state"
+      + (", and that state matches what is compiled." if compared else "."))
 PY

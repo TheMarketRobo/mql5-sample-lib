@@ -10,6 +10,9 @@
 # private `aws/` repo, which this repo's CI does not check out — they are named in
 # CLAUDE.md (Local verification) so the gate's edge is documented rather than implied.
 #
+# It first runs tools/gate-submodule-urls.sh (every submodule address is https): a
+# clone with no GitHub key has to fetch the SDK before anything below can be read.
+#
 #   1  #define TMKR_SDK_VERSION   Include/themarketrobo/Core/CSDKConstants.mqh
 #   2  "Current SDK version: **vX.Y.Z**"   CLAUDE.md
 #   3  ".": "X.Y.Z"               .release-please-manifest.json
@@ -33,6 +36,8 @@ set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 1
+
+bash "$ROOT/tools/gate-submodule-urls.sh" || exit 1
 
 SUB="Include/themarketrobo"
 DEFINE_FILE="$SUB/Core/CSDKConstants.mqh"
