@@ -20,7 +20,8 @@
 #                             `required-checks`'s `needs:` list, the snapshot and the ruleset are
 #                             untouched (the shape sdk-mql5-lib uses).
 #   mql4-support-claim      — README's platform claims match the declared compile-verification state.
-#   commitlint              — conventional-commit gate (PR range; pushed head otherwise).
+#   commitlint              — conventional-commit gate on what lands: the PR title on a pull request,
+#                             the landed commit on a push; never a range (tools/commitlint-job.sh).
 #
 # The four substantive gates are implemented ONCE, in tools/gate-*.sh, and called by both this
 # workflow and tools/verify-local.sh. Do not inline gate logic here: the previous shape kept the
@@ -76,9 +77,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout (with the nested public SDK submodule)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
+          persist-credentials: false   # the tags below come over anonymous HTTPS
           # ci-cd-hardening P13 (ledger N-20): `fetch-depth: 0` used to sit here so the
           # gate could read the newest TAG in the SDK submodule (assertion site 6). But
           # checkout applies the depth to the PARENT as well, and no gate reads a single
@@ -96,15 +98,16 @@ jobs:
         #      answer anyway; the first commit that advances the pin past a tag would
         #      have turned the gate red for a reason no one would have guessed. Unshallow
         #      THIS repo only.
-        # The submodule is public and actions/checkout rewrites its URL to an
-        # authenticated HTTPS one, so neither fetch needs an extra credential.
+        # The submodule is public, and checkout leaves no credential behind, so each fetch says
+        # where to go: .gitmodules names an SSH URL, which `insteadOf` turns into anonymous HTTPS
+        # for that one command. Without it git would try SSH with no key.
         run: |
           set -eu
           cd Include/themarketrobo
           if [ -f "$(git rev-parse --git-dir)/shallow" ]; then
-            git fetch --tags --force --unshallow origin
+            git -c url.https://github.com/.insteadOf=git@github.com: fetch --tags --force --unshallow origin
           else
-            git fetch --tags --force origin
+            git -c url.https://github.com/.insteadOf=git@github.com: fetch --tags --force origin
           fi
           git describe --tags --abbrev=0
 
@@ -117,7 +120,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout (with the nested public SDK submodule)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
           # This job reads files and makes no further git network call, so the token has
@@ -133,7 +136,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout (with the nested public SDK submodule)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The licence step compares LICENSE with the SDK's own; without the submodule it
           # can only say NOTE, and a NOTE is not a comparison.
@@ -152,7 +155,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false   # reads files only (zizmor `artipacked`)
 
@@ -164,13 +167,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Checkout (full history — range lint)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Checkout (one commit is enough)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The whole range is fetched HERE; nothing after this step talks to the
-          # network, so the token need not be left behind (zizmor `artipacked`).
-          fetch-depth: 0
-          persist-credentials: false
+          persist-credentials: false   # reads files only (zizmor `artipacked`)
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -191,31 +191,14 @@ jobs:
           restore-keys: |
             mql5-sample-lib-npm-${{ runner.os }}-
 
-      - name: Lint commit messages
-        # Installed into the WORKSPACE (not an npx -p sandbox): commitlint resolves `-x` extends
-        # from the process cwd, so a sandbox-only install dies with MODULE_NOT_FOUND (proven by
-        # this workflow's own first run).
-        #
-        # Every `${{ }}` is read through `env:` rather than interpolated into the script
-        # body (ci-cd-hardening P13, zizmor `template-injection`). Actions substitutes an
-        # expression into `run:` as raw TEXT before bash parses it, so a value carrying a
-        # quote or a `;` becomes shell syntax. These three are an event name and two shas
-        # — not attacker-controlled today — but "this field happens to be hex" is a
-        # property of the field, not of the pattern, and the pattern is what gets copied.
+      # What lands (hub plan delivery-gates-2026-12, D-3): the pull request's title, as it is and
+      # with the " (#N)" the squash adds; on a push to main, the landed commit. Never a range. The
+      # script is a byte copy of hub's and installs commitlint beside a copy of
+      # tools/commitlint.config.cjs. The title is anybody's text, so it travels through `env:`.
+      - name: Lint the title, or the landed commit
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -u
-          npm install --no-save --no-audit --no-fund --loglevel=error \
-            @commitlint/cli@19 @commitlint/config-conventional@19
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            npx --no-install commitlint -x @commitlint/config-conventional \
-              --from "$PR_BASE_SHA" --to "$PR_HEAD_SHA" --verbose
-          else
-            npx --no-install commitlint -x @commitlint/config-conventional --last --verbose
-          fi
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: bash tools/commitlint-job.sh
 
   secret-scan:
     # gitleaks over every file this pull request would merge, against .gitleaks.toml: the
