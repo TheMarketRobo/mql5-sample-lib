@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/TheMarketRobo/mql5-sample-lib/compare/v1.7.0...v1.7.0) (2026-12-28)
+
+
+### Features
+
+* **sdk:** advance the sdk to 1.7.0, which keeps a session through an outage ([#68](https://github.com/TheMarketRobo/mql5-sample-lib/issues/68)) ([7da9bcb](https://github.com/TheMarketRobo/mql5-sample-lib/commit/7da9bcb13f6b001bb0bc200da79a0e7a9f9518f9))
+
 ## [1.6.1](https://github.com/TheMarketRobo/mql5-sample-lib/compare/v1.6.1...v1.6.1) (2026-12-24)
 
 
