@@ -7,18 +7,15 @@ This repository contains the complete developer kit and sample implementations f
 | Platform | Minimum Version | Status |
 |----------|----------------|--------|
 | MetaTrader 5 | Any | Fully supported |
-| MetaTrader 4 | Build 600+ | Supported, compile-verification pending |
+| MetaTrader 4 | Build 600+ | Fully supported |
 
 The SDK uses a single codebase with conditional compilation (`#ifdef __MQL4__` / `#ifdef __MQL5__`) to support both platforms. The `TMR_Platform.mqh` compatibility header abstracts the few differences between platforms.
 
-**What "compile-verification pending" means for MetaTrader 4.** The MQL4 support is built, not
-faked — `TMR_Platform.mqh` carries real `#ifdef __MQL4__` compatibility code, and the `.mq4` samples
-below are complete. What is missing is automation: the scheduled rail that compiles and attaches
-this repo's samples currently covers the `.mq5` files only, so the `.mq4` ones are compiled by
-nothing on every change. Treat MQL4 as supported-and-tested-by-hand rather than
-continuously-verified, and expect to compile the `.mq4` samples yourself before relying on them.
-The per-platform state of record is [`COMPILE_VERIFICATION.md`](COMPILE_VERIFICATION.md), which CI
-checks against this table.
+**How this is checked.** MetaEditor compiles both samples of each platform by itself, and an error or
+a warning fails that check. On MetaTrader 5 the sample indicator also runs on a live chart.
+MetaTrader 4 has no live check, so run your own product on a MetaTrader 4 demo account before you
+publish it. The details are in [`COMPILE_VERIFICATION.md`](COMPILE_VERIFICATION.md), which CI compares
+with this table.
 
 ## Repository Structure
 
@@ -32,6 +29,7 @@ mql5-sample-lib/
 │   └── SampleTMRZigZag.mq4    # Sample Indicator (MetaTrader 4)
 ├── Include/
 │   └── themarketrobo/         # TheMarketRobo SDK Submodule
+├── COMPILE_VERIFICATION.md    # What is checked on each platform
 ├── LICENSE                    # Licence for every file here except the SDK
 ├── THIRD-PARTY.md             # What you need that someone else wrote
 └── README.md
@@ -88,7 +86,10 @@ The MQL4 version adapts the indicator buffer setup to use MQL4-style `SetIndexBu
    - **MT4:** `MetaTrader 4/MQL4/` directory
 3. Ensure you have an active **API Key** from TheMarketRobo. **For local testing**, generate a new **test license** from your [Vendor Portal](https://vendor.themarketrobo.com) and use its API key with the production API (`https://api.themarketrobo.com`).
 4. Compile the Sample EA or Indicator using MetaEditor.
-5. Attach to a chart and input your API Key to initialize the secure session!
+5. Give the terminal the one setting that the sample needs to connect:
+   - **Expert Advisor:** Tools → Options → Expert Advisors → **Allow WebRequest for listed URL**, and add `https://api.themarketrobo.com`.
+   - **Indicator:** **Allow DLL imports**, in the window that opens when you attach it (MetaTrader 5: the **Dependencies** tab; MetaTrader 4: the **Common** tab). Without it MetaTrader 5 does not start the indicator, and MetaTrader 4 shows an alert that names the setting.
+6. Attach to a chart and input your API Key to initialize the secure session!
 
 ## Download without git
 
@@ -96,8 +97,13 @@ GitHub's **Download ZIP** button does not include git submodules, so the ZIP has
 `Include/themarketrobo/` folder and nothing compiles. The "Source code" downloads on a release page
 are the same.
 
-A release archive that holds the SDK is published with each SDK release. The first one is not out
-yet: until it is, clone the repository with the command in [Quick Start](#quick-start).
+Take the archive that holds the SDK too: `mql5-sample-lib-with-sdk-<version>.zip`, under **Assets** of
+a release on the [releases page](https://github.com/TheMarketRobo/mql5-sample-lib/releases). Its
+folders are those of MetaTrader's data folder. If the newest release does not list the archive yet,
+clone the repository with the command in [Quick Start](#quick-start).
+
+With a clone you can also build it yourself, for the commit you have checked out:
+`bash tools/build-release-archive.sh`.
 
 If you already have a clone, it keeps working. To make it fetch the SDK over https too, pull and
 then run `git submodule sync`.
@@ -105,7 +111,7 @@ then run `git submodule sync`.
 ## MQL4 Notes
 
 - **Minimum build:** MQL4 build 600+ is required for OOP support (classes, virtual functions, inheritance).
-- **Indicator self-removal:** MQL4 does not support programmatic indicator removal (`ChartIndicatorDelete` is MQL5-only). On MQL4, the SDK will stop the timer and alert the user to manually remove the indicator.
+- **Indicator self-removal:** MetaTrader 4 lets an indicator take itself off the chart with `ChartIndicatorDelete()` on many builds, and the SDK tries that first. Where the terminal does not do it, the SDK stops the indicator in place: it hides the drawings, blocks the calculation, and keeps the indicator from starting again when the timeframe changes. The user then removes it from the chart ([the three steps](Include/themarketrobo/docs/MQL4_CROSS_PLATFORM.md#indicator-termination-security-3-layer-defense)).
 - **Symbol properties:** Some symbol metadata fields (country, sector, industry, etc.) are MQL5-only. These are gracefully omitted on MQL4.
 - **OrderCalcMargin:** MQL4 has no equivalent of `OrderCalcMargin()`. Margin data will be reported as 0 (unavailable) on MQL4.
 
