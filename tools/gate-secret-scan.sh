@@ -22,6 +22,9 @@
 #
 # Usage: bash <this script> [--submodules]   (--submodules: also every checked-out submodule's
 #        tracked files; a submodule that is not checked out is an error, never a silent skip)
+# A sparse checkout: pictures may be missing, because gitleaks opens none, and a key in one picture of
+# each kind proves it at every such run. Any other missing file is exit 2 in CI, and named elsewhere.
+# A file that gitleaks skips for its name is scanned by content: skipped-by-name.py, beside this file.
 # Needs: git, gitleaks (CI pins the version and sha256 in secret-scan.yml), python3, tar.
 # Exit:  0 clean · 1 a finding (its value redacted) · 2 the gate could not run.
 set -uo pipefail
@@ -92,6 +95,28 @@ sort -zu "$WORK/listed.z" |
   done >"$WORK/files.z"
 nfiles="$(tr -cd '\0' <"$WORK/files.z" | wc -c | tr -d ' ')"
 [ "$nfiles" -gt 0 ] || die "no file to scan"
+
+# What a sparse checkout left out (git tags it S). CI leaves the pictures out (hub #583): they are most of what a whole
+# checkout downloads, and gitleaks opens none. Both halves are checked, so no scan reads less than it says.
+npictures=0 nlost=0 lost=''
+while IFS= read -r -d '' f; do
+  case "$f" in
+    'S '*.png | 'S '*.jpg | 'S '*.jpeg) npictures=$((npictures + 1)) ;;
+    'S '*) nlost=$((nlost + 1)); [ "$nlost" -gt 3 ] || lost="$lost ${f#S }" ;;
+  esac
+done < <(git -C "$ROOT" ls-files -z -t --cached)
+if [ "$nlost" -gt 0 ]; then
+  lost="$nlost $([ "$nlost" -eq 1 ] && echo 'file is' || echo 'files are') not checked out:$lost$([ "$nlost" -le 3 ] || echo ' …')"
+  [ "${CI:-}" != true ] || die "$lost. A scan in CI reads every file but the pictures."
+  echo "secret-scan: ⚠️ $lost, so NOT scanned here. CI scans every one." >&2
+fi
+if [ "$npictures" -gt 0 ]; then
+  mkdir -p "$WORK/pictures"
+  for e in png jpg jpeg; do cp "$WORK/canary/canary.txt" "$WORK/pictures/canary.$e"; done
+  scan "$WORK/pictures" "$WORK/pictures.json" >"$WORK/pictures.log" 2>&1 ||
+    die "$npictures pictures are not checked out, and this gitleaks opens pictures: check the whole tree out"
+  echo "secret-scan: $npictures pictures are not checked out, and gitleaks opens none (tried with a key in each kind)"
+fi
 (cd "$ROOT" && tar -c --null -T "$WORK/files.z" -f -) | (cd "$WORK/tree" && tar -x -f -) ||
   die "copying the files into the scratch tree failed"
 
@@ -116,8 +141,24 @@ echo "secret-scan: canary refused (rule private-key): the gate can refuse a key"
 
 scan "$WORK/tree" "$WORK/report.json" --verbose
 rc=$?
+# What gitleaks never opens for its name (a text file called a.png, an .svg, a lock file; hub #602): always
+# asked, so one run names every finding.
+by_content() { python3 "$(dirname "${BASH_SOURCE[0]}")/skipped-by-name.py" --root "$1" --tree; }
+by_content "$ROOT"
+rc_names=$?
+if [ "$SUBMODULES" -eq 1 ] && [ -n "$gitlinks" ]; then
+  while IFS= read -r g; do
+    echo "secret-scan: and in $g:"
+    by_content "$ROOT/$g" || rc_names=$?
+  done <<EOF
+$gitlinks
+EOF
+fi
 case "$rc" in
-  0) echo "secret-scan: PASS — no finding in $nfiles files" ;;
+  0)
+    echo "secret-scan: $([ "$rc_names" -eq 0 ] && echo PASS || echo 'gitleaks itself') — no finding in $nfiles files"
+    exit "$rc_names"
+    ;;
   3)
     python3 - "$WORK/report.json" <<'PY' || true
 import json, sys, collections
