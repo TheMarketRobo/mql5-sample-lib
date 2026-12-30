@@ -132,6 +132,8 @@ gate_gate0() {
   gate0_assert_template tools/lint-workflows.sh        ../scripts/templates/lint-workflows.sh || rc=1
   gate0_assert_template tools/commit-msg.sh            ../scripts/templates/commit-msg.sh     || rc=1
   gate0_assert_template tools/commitlint-job.sh        ../scripts/templates/commitlint-job.sh || rc=1
+  gate0_assert_template tools/gate-secret-scan.sh      ../scripts/secret-scan.sh              || rc=1
+  gate0_assert_template tools/skipped-by-name.py       ../scripts/skipped-by-name.py          || rc=1
   gate0_assert_template .github/pull_request_template.md \
     ../scripts/templates/pull_request_template.md || rc=1
   gate0_assert_template tools/lib/verify-local-gate0.sh ../scripts/lib/verify-local-gate0.sh  || rc=1
